@@ -1,12 +1,12 @@
-const CACHE = 'portatile-pwa-v1';
+const CACHE = 'portatile-pwa-v2';
 const ASSETS = [
-  './',
-  './index.html',
-  './styles.css',
-  './app.js',
-  './fflate.min.js',
-  './manifest.webmanifest',
-  './icon.svg'
+  './?v=2',
+  './index.html?v=2',
+  './styles.css?v=2',
+  './app.js?v=2',
+  './fflate.min.js?v=2',
+  './manifest.webmanifest?v=2',
+  './icon.svg?v=2'
 ];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
