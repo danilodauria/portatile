@@ -15,3 +15,10 @@ input, select { padding:8px; border:1px solid var(--line); border-radius:8px; fo
 .ok { color:var(--ok); }
 .warn { color:var(--warn); }
 small { color:#4f5c68; }
+
+header { padding:24px 20px; }
+.hero { max-width:980px; margin:0 auto; }
+.hero h1 { font-size:2rem; margin:0 0 8px; }
+.hero p { margin:0 0 12px; opacity:.92; }
+.downloads { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+.downloads .btn, .downloads .btn.secondary { text-decoration:none; display:inline-block; }
