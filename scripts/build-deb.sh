@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+TAG="${GITHUB_REF_NAME}"
+VER="${TAG#v}"
+PKG="portatile_${VER}_all"
+mkdir -p "$PKG/DEBIAN" "$PKG/usr/bin" "$PKG/usr/share/portatile"
+cp portatile.py "$PKG/usr/share/portatile/portatile.py"
+printf '%s\n' '#!/bin/sh' 'exec python3 /usr/share/portatile/portatile.py "$@"' > "$PKG/usr/bin/portatile"
+chmod 755 "$PKG/usr/bin/portatile"
+{
+  printf '%s\n' "Package: portatile"
+  printf '%s\n' "Version: ${VER}"
+  printf '%s\n' "Section: utils"
+  printf '%s\n' "Priority: optional"
+  printf '%s\n' "Architecture: all"
+  printf '%s\n' "Depends: python3"
+  printf '%s\n' "Maintainer: Danilo D'Auria <danilodauria.site@gmail.com>"
+  printf '%s\n' "Description: Clone completo di danilodauria.github.io su supporto esterno"
+  printf '%s\n' " Portatile prepara un clone completo del sito su un disco esterno, lo apre"
+  printf '%s\n' " offline con un server locale e lo aggiorna da GitHub."
+} > "$PKG/DEBIAN/control"
+dpkg-deb --build "$PKG"
+mv "${PKG}.deb" "portatile-${TAG}-linux.deb"

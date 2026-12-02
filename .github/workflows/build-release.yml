@@ -38,32 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build .deb package
-        run: |
-          set -euo pipefail
-          TAG="${GITHUB_REF_NAME}"
-          VER="${TAG#v}"
-          PKG="portatile_${VER}_all"
-          mkdir -p "$PKG/DEBIAN" "$PKG/usr/bin" "$PKG/usr/share/portatile"
-          cp portatile.py "$PKG/usr/share/portatile/portatile.py"
-          cat > "$PKG/usr/bin/portatile" <<'EOF'
-#!/bin/sh
-exec python3 /usr/share/portatile/portatile.py "$@"
-EOF
-          chmod 755 "$PKG/usr/bin/portatile"
-          cat > "$PKG/DEBIAN/control" <<EOF
-Package: portatile
-Version: ${VER}
-Section: utils
-Priority: optional
-Architecture: all
-Depends: python3
-Maintainer: Danilo D'Auria <danilodauria.site@gmail.com>
-Description: Clone completo di danilodauria.github.io su supporto esterno
- Portatile prepara un clone completo del sito su un disco esterno, lo apre
- offline con un server locale e lo aggiorna da GitHub.
-EOF
-          dpkg-deb --build "$PKG"
-          mv "${PKG}.deb" "portatile-${TAG}-linux.deb"
+        run: bash scripts/build-deb.sh
       - uses: actions/upload-artifact@v4
         with:
           name: linux-deb
@@ -75,20 +50,7 @@ EOF
     steps:
       - uses: actions/checkout@v4
       - name: Build .dmg
-        run: |
-          set -euo pipefail
-          TAG="${GITHUB_REF_NAME}"
-          STAGE="portatile-${TAG}-macos"
-          rm -rf "$STAGE" "${STAGE}.dmg"
-          mkdir -p "$STAGE"
-          cp portatile.py "$STAGE/portatile.py"
-          cat > "$STAGE/avvia.sh" <<'EOF'
-#!/bin/sh
-cd "$(dirname "$0")"
-exec python3 portatile.py "$@"
-EOF
-          chmod +x "$STAGE/avvia.sh"
-          hdiutil create -volname "Portatile" -srcfolder "$STAGE" -ov -format UDZO "portatile-${TAG}-macos.dmg"
+        run: bash scripts/build-dmg.sh
       - uses: actions/upload-artifact@v4
         with:
           name: macos-dmg
