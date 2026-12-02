@@ -1,0 +1,14 @@
+{
+  "name": "Portatile",
+  "short_name": "Portatile",
+  "description": "Clone completo di danilodauria.github.io su supporto esterno, apertura offline, aggiornamenti e libretto PDF.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#14232e",
+  "theme_color": "#14232e",
+  "lang": "it",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
