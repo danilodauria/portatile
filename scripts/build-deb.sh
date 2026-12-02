@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-TAG="${GITHUB_REF_NAME}"
+TAG="${TAG:-$GITHUB_REF_NAME}"
 VER="${TAG#v}"
 PKG="portatile_${VER}_all"
 mkdir -p "$PKG/DEBIAN" "$PKG/usr/bin" "$PKG/usr/share/portatile"

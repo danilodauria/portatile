@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-TAG="${GITHUB_REF_NAME}"
+TAG="${TAG:-$GITHUB_REF_NAME}"
 STAGE="portatile-${TAG}-macos"
 rm -rf "$STAGE" "${STAGE}.dmg"
 mkdir -p "$STAGE"
