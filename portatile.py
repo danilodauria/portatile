@@ -21,6 +21,8 @@ Uso:
     python3 strumenti/portatile.py --stato | --disinstalla
     python3 strumenti/portatile.py --copia --unita D: --a E:
     python3 strumenti/portatile.py --specchio --unita D: [--senza-pacchetto]
+    python3 strumenti/portatile.py --verifica --unita D:
+    python3 strumenti/portatile.py --ripara --unita D:
     python3 strumenti/portatile.py --sincronizza --unita D: [--senza-pacchetto]
 
 Se --unita non è indicata si usa la variabile SITO_PORTATILE, oppure la cartella
@@ -147,6 +149,163 @@ def controlla_unita(unita):
         return None
     return radice
 
+
+
+
+def unita_predefinita():
+    """Se il programma gira da un disco già preparato, usa quel disco come unità."""
+    if os.path.isfile(os.path.join(REPO, "index.html")) and os.path.isdir(os.path.join(REPO, ".git")):
+        candidata = os.path.dirname(REPO)
+        if os.path.isfile(os.path.join(candidata, "AVVIA-Windows.cmd")) and unita_pronta(candidata):
+            return candidata
+    return ""
+
+
+def verifica_archivi(radice):
+    """Controlla le impronte sha256 degli archivi presenti."""
+    cartella = os.path.join(radice, NOME_ARCHIVI)
+    problemi = []
+    if not os.path.isdir(cartella):
+        return problemi
+    for nome in os.listdir(cartella):
+        if not nome.endswith(".sha256"):
+            continue
+        percorso = os.path.join(cartella, nome)
+        try:
+            with open(percorso, encoding="utf-8") as file:
+                riga = file.read().strip()
+            attesa, nome_archivio = riga.split(None, 1)
+            nome_archivio = nome_archivio.strip()
+            percorso_archivio = os.path.join(cartella, nome_archivio)
+            if not os.path.isfile(percorso_archivio):
+                problemi.append("Archivio mancante: %s" % nome_archivio)
+                continue
+            if impronta(percorso_archivio) != attesa:
+                problemi.append("Impronta non valida: %s" % nome_archivio)
+        except (OSError, ValueError) as errore:
+            problemi.append("File di impronta illeggibile %s: %s" % (nome, errore))
+    return problemi
+
+
+def verifica_pacchetti(radice):
+    """Controlla le impronte sha256 dei pacchetti dello specchio."""
+    cartella = os.path.join(radice, CARTELLA_SPECCHIO)
+    problemi = []
+    if not os.path.isdir(cartella):
+        return problemi
+    for nome in os.listdir(cartella):
+        if not nome.endswith(".sha256"):
+            continue
+        percorso = os.path.join(cartella, nome)
+        try:
+            with open(percorso, encoding="utf-8") as file:
+                riga = file.read().strip()
+            attesa, nome_pacchetto = riga.split(None, 1)
+            nome_pacchetto = nome_pacchetto.strip()
+            percorso_pacchetto = os.path.join(cartella, nome_pacchetto)
+            if not os.path.isfile(percorso_pacchetto):
+                problemi.append("Pacchetto mancante: %s" % nome_pacchetto)
+                continue
+            if impronta(percorso_pacchetto) != attesa:
+                problemi.append("Impronta non valida: %s" % nome_pacchetto)
+        except (OSError, ValueError) as errore:
+            problemi.append("File di impronta illeggibile %s: %s" % (nome, errore))
+    return problemi
+
+
+def verifica(unita):
+    radice = controlla_unita(unita)
+    if not radice:
+        return 1
+    clone = cartella_lavoro(radice)
+    problemi = []
+    print("Verifica del disco: %s" % radice)
+    print("  Spazio libero: %.1f GB" % (shutil.disk_usage(radice).free / 1073741824.0))
+
+    if not os.path.isdir(os.path.join(clone, ".git")):
+        problemi.append("Clone assente o senza storia Git.")
+    else:
+        sano, dettaglio = controlla_integrita(clone)
+        if not sano:
+            problemi.append("Clone non integro: %s" % dettaglio)
+        else:
+            print("  Clone: integro (git fsck uscita 0)")
+        stato = git("status", "--porcelain", cartella=clone, cattura=True)
+        if stato:
+            problemi.append("Clone con modifiche locali non committate.")
+        else:
+            print("  Clone: nessuna modifica locale")
+        try:
+            testa = git("rev-parse", "--short", "HEAD", cartella=clone, cattura=True)
+            print("  Clone: commit %s" % testa)
+        except RuntimeError as errore:
+            problemi.append(str(errore))
+
+    specchio = os.path.join(radice, CARTELLA_SPECCHIO, SPECCHIO)
+    if os.path.isdir(specchio):
+        sano, dettaglio = controlla_integrita(specchio)
+        if not sano:
+            problemi.append("Specchio non integro: %s" % dettaglio)
+        else:
+            print("  Specchio: integro (git fsck uscita 0)")
+    else:
+        print("  Specchio: non presente")
+
+    problemi += verifica_archivi(radice)
+    problemi += verifica_pacchetti(radice)
+    for nome in ("AVVIA-Windows.cmd", "avvia-mac.command", "avvia-linux.sh", NOME_LIBRETTO, "libretto-portatile.html"):
+        if not os.path.isfile(os.path.join(radice, nome)):
+            problemi.append("File mancante: %s" % nome)
+    if problemi:
+        print("")
+        print("Verifica NON superata: %d problemi." % len(problemi))
+        for voce in problemi:
+            print("  - " + voce)
+        print("Usa --ripara per tentare il ripristino.")
+        return 1
+    print("")
+    print("Verifica superata: clone, specchio, archivi, pacchetti e lanciatori a posto.")
+    return 0
+
+
+def ripara(unita):
+    radice = controlla_unita(unita)
+    if not radice:
+        return 1
+    clone = cartella_lavoro(radice)
+    specchio = os.path.join(radice, CARTELLA_SPECCHIO, SPECCHIO)
+
+    if os.path.isdir(clone):
+        sano = True
+        if os.path.isdir(os.path.join(clone, ".git")):
+            sano, _ = controlla_integrita(clone)
+        if not sano:
+            print("Clone danneggiato: lo ricreo.")
+            backup = clone + ".danneggiato-" + time.strftime("%Y%m%d-%H%M%S")
+            try:
+                os.rename(clone, backup)
+            except OSError:
+                shutil.rmtree(clone, ignore_errors=True)
+    if not os.path.isdir(os.path.join(clone, ".git")):
+        print("Clono il repository sull'unita'...")
+        git("clone", REMOTO, clone, cattura=True)
+
+    if os.path.isdir(specchio):
+        sano, _ = controlla_integrita(specchio)
+        if not sano:
+            print("Specchio danneggiato: lo ricreo.")
+            shutil.rmtree(os.path.join(radice, CARTELLA_SPECCHIO), ignore_errors=True)
+    if not os.path.isdir(specchio):
+        os.makedirs(os.path.join(radice, CARTELLA_SPECCHIO), exist_ok=True)
+        prepara_specchio(specchio)
+
+    print("Rigenero archivio, lanciatori e libretto...")
+    crea_archivio(clone, radice)
+    scrivi_lanciatori(radice)
+    libretto(radice, silenzioso=True)
+    esegui_specchio(radice, con_pacchetto=True, silenzioso=True)
+    print("Riparazione finita. Esegui --verifica per confermare.")
+    return 0
 
 # ---------------------------------------------------------------- preparazione
 LANCIATORE_WIN = """@echo off
@@ -732,6 +891,17 @@ def blocchi_libretto(dati):
         ("codice", "Get-FileHash \"%s\\sito-AAAA-MM-GG.zip\" -Algorithm SHA256" % dati["archivio"]),
         ("par", "Il valore deve coincidere con quello scritto nel file. Se non coincide il file è "
                 "danneggiato: rifare --prepara."),
+        ("h2", "9. Verificare e riparare il disco"),
+        ("par", "Prima di fidarsi di un supporto, specialmente dopo un viaggio o un urto, si può "
+                "controllare tutto in un passo: storia Git, modifiche locali, archivi, pacchetti "
+                "dello specchio, lanciatori e libretto."),
+        ("codice", "python3 \"%s\" --verifica --unita \"%s\"" % (dati["programma"], dati["unita"])),
+        ("par", "Se qualcosa non torna, il programma ricrea il clone o lo specchio danneggiato e "
+                "rigenera archivio, lanciatori e libretto, senza toccare altri file del disco."),
+        ("codice", "python3 \"%s\" --ripara --unita \"%s\"" % (dati["programma"], dati["unita"])),
+        ("par", "Quando il programma gira già dal disco preparato, riconosce da solo l'unità: "
+                "in quel caso --unita si può omettere."),
+
         ("nota", "Programma: licenza MIT · Contenuti: CC BY-NC-SA 4.0 · Libretto generato il %s "
                  "dal programma stesso." % dati["data"]),
     ]
@@ -937,7 +1107,7 @@ def main():
         print(__doc__)
         return 0
 
-    unita = UNITA
+    unita = UNITA or unita_predefinita()
     ora = "09:00"
     altra = ""
     for posizione, argomento in enumerate(argomenti):
@@ -977,6 +1147,10 @@ def main():
         if not radice:
             return 1
         return libretto(radice, stampa="--stampa" in argomenti)
+    if "--verifica" in argomenti:
+        return verifica(unita)
+    if "--ripara" in argomenti:
+        return ripara(unita)
     if "--apri" in argomenti:
         return apri(unita, aprire_browser="--non-aprire" not in argomenti)
 

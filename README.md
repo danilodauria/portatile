@@ -12,6 +12,8 @@ python3 portatile.py --apri --unita D:\
 python3 portatile.py --aggiorna --unita D: --applica
 python3 portatile.py --libretto --unita D:
 python3 portatile.py --copia --unita D: --a E:
+python3 portatile.py --verifica --unita D:
+python3 portatile.py --ripara --unita D:
 ```
 
 Vedi `--aiuto` per l'elenco completo.

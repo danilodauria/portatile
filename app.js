@@ -12,6 +12,7 @@ async function pickDirectory(){
     $('target').textContent = 'Cartella selezionata: ' + dirHandle.name;
     $('btnPrepare').disabled = false;
     $('btnUpdate').disabled = false;
+    $('btnVerify').disabled = false;
     log('Cartella selezionata: ' + dirHandle.name);
   } catch (e) {
     log('Selezione annullata o non supportata: ' + e.message);
@@ -151,7 +152,42 @@ async function checkUpdate(){
   }
 }
 
+async function verifyClone(){
+  if (!dirHandle) { log('Seleziona prima una cartella.'); return; }
+  try {
+    let local = '';
+    try {
+      const fh = await dirHandle.getFileHandle('.portatile-commit');
+      const f = await fh.getFile();
+      local = (await f.text()).trim();
+    } catch(e) { local = ''; }
+    const remote = await fetchCommit();
+    log('Verifica clone...');
+    log('Commit locale: ' + (local || '(assente)'));
+    log('Commit GitHub: ' + remote);
+    if (local && local === remote) log('Commit allineato.'); else if (local) log('ATTENZIONE: commit diverso.');
+    // count files
+    let count = 0;
+    async function walk(h){
+      for await (const [name, entry] of h.entries()){
+        if (entry.kind === 'directory') await walk(entry);
+        else count++;
+      }
+    }
+    await walk(dirHandle);
+    log('File presenti sul supporto: ' + count);
+    for (const name of ['AVVIA-Windows.cmd','avvia-mac.command','avvia-linux.sh','libretto-portatile.html']) {
+      try { await dirHandle.getFileHandle(name); log('OK: ' + name); }
+      catch(e){ log('MANCANTE: ' + name); }
+    }
+    log('Verifica terminata.');
+  } catch (e) {
+    log('ERRORE: ' + e.message);
+  }
+}
+
 $('btnPick').addEventListener('click', pickDirectory);
 $('btnPrepare').addEventListener('click', prepareClone);
 $('btnUpdate').addEventListener('click', checkUpdate);
+$('btnVerify').addEventListener('click', verifyClone);
 $('btnManual').addEventListener('click', () => window.open('libretto-portatile.html','_blank'));
