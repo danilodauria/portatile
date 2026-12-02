@@ -20,6 +20,26 @@ jobs:
           PKG="portatile_${VER}_all"
           mkdir -p "$PKG/DEBIAN" "$PKG/usr/bin" "$PKG/usr/share/portatile"
           cp portatile.py "$PKG/usr/share/portatile/portatile.py"
-          cat > "$PKG/usr/bin/portatile" <<'EOF'
+          cat > "$PKG/usr/bin/portatile" <<'INNEREOF'
 #!/bin/sh
 exec python3 /usr/share/portatile/portatile.py "$@"
+INNEREOF
+          chmod 755 "$PKG/usr/bin/portatile"
+          cat > "$PKG/DEBIAN/control" <<CONTROLEOF
+Package: portatile
+Version: ${VER}
+Section: utils
+Priority: optional
+Architecture: all
+Depends: python3
+Maintainer: Danilo D'Auria <danilodauria.site@gmail.com>
+Description: Clone completo di danilodauria.github.io su supporto esterno
+ Portatile prepara un clone completo del sito su un disco esterno, lo apre
+ offline con un server locale e lo aggiorna da GitHub.
+CONTROLEOF
+          dpkg-deb --build "$PKG"
+          mv "${PKG}.deb" "portatile-${TAG}-linux.deb"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-deb
+          path: portatile-*-linux.deb
