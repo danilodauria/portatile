@@ -15,9 +15,9 @@
     <p>Clone completo di danilodauria.github.io su un supporto esterno: si apre offline, si aggiorna da GitHub e si copia su altri dischi.</p>
     <div class="downloads">
       <a class="btn" href="./index.html">Usa la PWA online</a>
-      <a class="btn secondary" href="https://github.com/danilodauria/portatile/releases/latest" target="_blank" rel="noopener">Download Windows (.exe)</a>
-      <a class="btn secondary" href="https://github.com/danilodauria/portatile/releases/latest" target="_blank" rel="noopener">Download Linux (.deb)</a>
-      <a class="btn secondary" href="https://github.com/danilodauria/portatile/releases/latest" target="_blank" rel="noopener">Download macOS (.dmg)</a>
+      <a class="btn secondary" href="https://github.com/danilodauria/portatile/releases/download/v1.1.0/portatile-v1.1.0-windows.exe" target="_blank" rel="noopener">Download Windows (.exe)</a>
+      <a class="btn secondary" href="https://github.com/danilodauria/portatile/releases/download/v1.1.0/portatile-v1.1.0-linux.deb" target="_blank" rel="noopener">Download Linux (.deb)</a>
+      <a class="btn secondary" href="https://github.com/danilodauria/portatile/releases/download/v1.1.0/portatile-v1.1.0-macos.dmg" target="_blank" rel="noopener">Download macOS (.dmg)</a>
       <a class="btn secondary" href="https://github.com/danilodauria/portatile" target="_blank" rel="noopener">Codice sorgente</a>
     </div>
   </div>
@@ -42,7 +42,7 @@
 
 <div class="card">
 <h3>Area riservata</h3>
-<p>I programmi protetti (portatile e futuri) sono nel repository privato <code>danilodauria/riservati</code>. L'accesso avviene con le credenziali Git dell'account; al primo clone Git chiede utente e password e le salva nel gestore credenziali del sistema (Windows Credential Manager, libsecret su Linux, Keychain su macOS).</p>
+<p>I programmi protetti (portatile e futuri) sono nel repository privato <code>danilodauria/riservati</code>. L'accesso avviene con le credenziali Git dell'account (token o Git Credential Manager); al primo clone Git chiede l'autenticazione e le salva nel gestore credenziali del sistema (Windows Credential Manager, libsecret su Linux, Keychain su macOS).</p>
 <a class="btn secondary" href="https://github.com/danilodauria/riservati" target="_blank" rel="noopener">Apri area riservata (richiede accesso)</a>
 </div>
 
@@ -56,7 +56,7 @@
 <script src="app.js"></script>
 <script>
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=2').catch(console.error);
+  navigator.serviceWorker.register('sw.js?v=3').catch(console.error);
 }
 </script>
 </body>
