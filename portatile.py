@@ -1,29 +1,43 @@
 #!/usr/bin/env python3
-"""Sito portatile: un clone completo di danilodauria.github.io su unità esterna.
+"""Portatile: il tuo GitHub a casa, su un supporto esterno.
 
 Un solo programma, senza dipendenze, che:
-  - prepara l'unità esterna: clone completo del repository, archivio zip del sito,
-    lanciatori per Windows/macOS/Linux e il libretto di istruzioni;
-  - apre il sito preso dall'unità esterna, con un piccolo server locale (127.0.0.1),
-    così funziona anche senza Internet;
+  - prepara l'unità esterna (Hdd, Ssd o pendrive): clone di Git del repository,
+    specchio completo ("GitHub offline") con rami ed etichette, archivio zip del
+    sito, pacchetto .bundle con tutta la storia, lanciatori e libretto;
+  - apre il sito preso dall'unità esterna, con un piccolo server locale
+    (127.0.0.1), così funziona anche senza Internet;
+  - usa le credenziali Git del computer (Windows Credential Manager, libsecret
+    su Debian, Keychain su macOS), le stesse di quando si clona un repository:
+    nessuna password scritta dentro il programma o sul disco esterno;
   - controlla se su GitHub ci sono aggiornamenti e, se ci sono, lo dice e li applica;
-  - crea il libretto in PDF (impaginato qui, senza browser) e con --stampa lo manda
-    alla stampante;
+  - verifica le impronte, ripara il danneggiato, racconta la cronologia e
+    riporta il clone a un commit o a un'etichetta;
+  - crea il libretto in PDF (impaginato qui, senza browser) e con --stampa lo
+    manda alla stampante;
   - si installa come attività giornaliera di Windows per aggiornarsi da solo;
-  - copia tutto su un'altra unità, per avere più supporti.
+  - copia tutto su un'altra unità, per avere più supporti;
+  - ha una finestra semplice (--gui) per chi preferisce i pulsanti ai comandi.
 
 Uso:
-    python3 strumenti/portatile.py --prepara --unita D:
-    python3 strumenti/portatile.py --apri --unita D:
-    python3 strumenti/portatile.py --aggiorna --unita D: [--applica]
-    python3 strumenti/portatile.py --libretto --unita D: [--stampa]
-    python3 strumenti/portatile.py --installa --unita D: [--ora 09:00]
-    python3 strumenti/portatile.py --stato | --disinstalla
-    python3 strumenti/portatile.py --copia --unita D: --a E:
-    python3 strumenti/portatile.py --specchio --unita D: [--senza-pacchetto]
-    python3 strumenti/portatile.py --verifica --unita D:
-    python3 strumenti/portatile.py --ripara --unita D:
-    python3 strumenti/portatile.py --sincronizza --unita D: [--senza-pacchetto]
+    python3 portatile.py --login                      # credenziali Git del computer
+    python3 portatile.py --prepara --unita D:         # clone + GitHub offline
+    python3 portatile.py --apri --unita D:            # apre il sito dal disco
+    python3 portatile.py --aggiorna --unita D: [--applica]
+    python3 portatile.py --verifica --unita D:
+    python3 portatile.py --ripara --unita D:
+    python3 portatile.py --stato --unita D:
+    python3 portatile.py --cronologia --unita D: [--quanti 30]
+    python3 portatile.py --ripristina v1.1.0 --unita D: [--forza]
+    python3 portatile.py --github-offline --unita D: [--a CARTELLA]
+    python3 portatile.py --libretto --unita D: [--stampa]
+    python3 portatile.py --installa --unita D: [--ora 09:00]
+    python3 portatile.py --disinstalla
+    python3 portatile.py --copia --unita D: --a E:
+    python3 portatile.py --specchio --unita D: [--senza-pacchetto]
+    python3 portatile.py --sincronizza --unita D: [--senza-pacchetto]
+    python3 portatile.py --gui [--unita D:]
+    python3 portatile.py --versione
 
 Se --unita non è indicata si usa la variabile SITO_PORTATILE, oppure la cartella
 in cui si trova questo programma (utile quando si lancia dal disco stesso).
@@ -31,10 +45,12 @@ in cui si trova questo programma (utile quando si lancia dal disco stesso).
 Solo libreria standard di Python. Autore: Danilo D'Auria - licenza MIT.
 Il sito e i suoi contenuti restano CC BY-NC-SA 4.0 (vedi LICENZA-CONTENUTI.md).
 """
+import getpass
 import hashlib
 import html
 import http.server
 import os
+import pathlib
 import re
 import shutil
 import socket
@@ -43,7 +59,10 @@ import sys
 import tempfile
 import threading
 import time
+import traceback
 import webbrowser
+
+VERSIONE = "1.2.0"
 
 QUI = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(QUI)
@@ -64,19 +83,19 @@ TENERE_PACCHETTI = 3
 
 
 # ---------------------------------------------------------------- utilita' di base
-def git(*argomenti, cartella=None, cattura=False):
+def git(*argomenti, cartella=None, cattura=False, ambiente=None):
     """Esegue git in una cartella. Le uscite passano da file, mai da pipe."""
     comando = ["git"] + list(argomenti)
     dove = cartella or REPO
     if not cattura:
-        esito = subprocess.run(comando, cwd=dove,
+        esito = subprocess.run(comando, cwd=dove, env=ambiente,
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         if esito.returncode != 0:
             raise RuntimeError("git %s non riuscito" % " ".join(argomenti))
         return ""
     with tempfile.TemporaryFile("w+", encoding="utf-8") as fuori, \
             tempfile.TemporaryFile("w+", encoding="utf-8") as dentro:
-        esito = subprocess.run(comando, cwd=dove, stdout=fuori, stderr=dentro)
+        esito = subprocess.run(comando, cwd=dove, env=ambiente, stdout=fuori, stderr=dentro)
         fuori.seek(0)
         dentro.seek(0)
         uscita = fuori.read()
@@ -307,6 +326,368 @@ def ripara(unita):
     print("Riparazione finita. Esegui --verifica per confermare.")
     return 0
 
+# ---------------------------------------------------------------- credenziali Git
+HOST_GIT = "github.com"
+
+
+def ambiente_git(interattivo=False):
+    """L'ambiente per git: nelle esecuzioni automatiche non deve mai chiedere nulla.
+
+    Le credenziali non passano da qui: le prende git dal gestore del sistema
+    (Windows Credential Manager, libsecret, Keychain). Il programma non le legge
+    e non le scrive mai su disco.
+    """
+    ambiente = dict(os.environ)
+    if not interattivo:
+        ambiente["GIT_TERMINAL_PROMPT"] = "0"
+        ambiente["GCM_INTERACTIVE"] = "never"
+    return ambiente
+
+
+def credenziali_presenti(host=HOST_GIT):
+    """Le credenziali per l'host sono già nel gestore del sistema? (senza mostrarle)"""
+    richiesta = "protocol=https\nhost=%s\n\n" % host
+    esito = subprocess.run(["git", "credential", "fill"], input=richiesta, text=True,
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                           env=ambiente_git(interattivo=False))
+    if esito.returncode != 0 or not esito.stdout:
+        return None
+    dati = {}
+    for riga in esito.stdout.splitlines():
+        if "=" in riga:
+            chiave, valore = riga.split("=", 1)
+            dati[chiave] = valore
+    return dati or None
+
+
+def salva_credenziali(utente, parola, host=HOST_GIT):
+    """Consegna utente e parola al gestore del sistema, che le cifra lui."""
+    corpo = ("protocol=https\nhost=%s\nusername=%s\npassword=%s\n\n"
+             % (host, utente, parola))
+    esito = subprocess.run(["git", "credential", "approve"], input=corpo, text=True,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           env=ambiente_git(interattivo=False))
+    return esito.returncode == 0
+
+
+def cancella_credenziali(host=HOST_GIT):
+    """Toglie le credenziali dal gestore del sistema (non dal repository)."""
+    dati = credenziali_presenti(host) or {}
+    corpo = "protocol=https\nhost=%s\n" % host
+    if dati.get("username"):
+        corpo += "username=%s\n" % dati["username"]
+    corpo += "\n"
+    esito = subprocess.run(["git", "credential", "reject"], input=corpo, text=True,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           env=ambiente_git(interattivo=False))
+    return esito.returncode == 0
+
+
+def gestore_credenziali():
+    """Quale gestore usa questo computer (solo per dirlo all'utente)."""
+    try:
+        valore = git("config", "--get", "credential.helper", cattura=True,
+                     ambiente=ambiente_git(False))
+    except RuntimeError:
+        valore = ""
+    if os.name == "nt":
+        return valore or "manager (Windows Credential Manager)"
+    if sys.platform == "darwin":
+        return valore or "osxkeychain (Keychain)"
+    return valore or "libsecret / store (impostare git config credential.helper)"
+
+
+def login(host=HOST_GIT):
+    """Controlla le credenziali Git; se mancano le chiede una volta e le affida al sistema."""
+    print("Credenziali Git per %s" % host)
+    print("  Gestore: %s" % gestore_credenziali())
+    dati = credenziali_presenti(host)
+    if dati and dati.get("username"):
+        print("  Già presenti per l'utente «%s» (la parola non viene mai mostrata)." % dati["username"])
+        print("  Per cambiarle: --logout e poi --login.")
+        return 0
+    print("  Non ci sono credenziali salvate per questo computer.")
+    print("  Servono solo per i repository privati: quelle pubbliche si clonano senza.")
+    try:
+        utente = input("  Utente GitHub: ").strip()
+        parola = getpass.getpass("  Parola o token (non viene mostrata): ")
+    except (EOFError, KeyboardInterrupt):
+        print("")
+        print("  Annullato: non ho salvato niente.")
+        return 1
+    if not utente or not parola:
+        print("  Utente o parola vuoti: non ho salvato niente.")
+        return 1
+    if not salva_credenziali(utente, parola, host):
+        print("  Il gestore del sistema ha rifiutato il salvataggio.")
+        print("  Su Debian: sudo apt install libsecret-1-0 e git config --global credential.helper libsecret")
+        return 1
+    print("  Fatto: le credenziali sono nel gestore del computer, non nel programma.")
+    print("  Da adesso git le usa da solo, come quando si clona dal terminale.")
+    return 0
+
+
+def logout(host=HOST_GIT):
+    if cancella_credenziali(host):
+        print("Credenziali per %s rimosse dal gestore del computer." % host)
+        return 0
+    print("Non sono riuscito a rimuoverle: aprine la voce nel gestore del sistema.")
+    return 1
+
+
+# ---------------------------------------------------------------- cronologia, stato, ripristino
+def cronologia(unita, quanti=20):
+    radice = controlla_unita(unita)
+    if not radice:
+        return 1
+    clone = cartella_lavoro(radice)
+    specchio = os.path.join(radice, CARTELLA_SPECCHIO, SPECCHIO)
+    dove = specchio if os.path.isdir(specchio) else clone
+    if not os.path.isdir(os.path.join(dove, "objects")) and not os.path.isdir(os.path.join(dove, ".git")):
+        print("Non trovo né il clone né lo specchio in %s: lancia prima --prepara." % radice)
+        return 1
+    print("Cronologia del repository su %s" % radice)
+    righe = git("log", "--date=short", "--pretty=format:%h  %ad  %s",
+                "-n", str(quanti), "--all", cartella=dove, cattura=True).splitlines()
+    for riga in righe:
+        print("  " + riga)
+    etichette = git("tag", "--sort=-creatordate", cartella=dove, cattura=True).splitlines()
+    if etichette:
+        print("")
+        print("Etichette (versioni): %s" % ", ".join(etichette[:12]))
+    print("")
+    print("Per tornare a una versione: --ripristina NOME --unita \"%s\"" % unita)
+    return 0
+
+
+def ripristina(unita, riferimento, forza=False):
+    radice = controlla_unita(unita)
+    if not radice:
+        return 1
+    clone = cartella_lavoro(radice)
+    if not os.path.isdir(os.path.join(clone, ".git")):
+        print("Non trovo il clone in %s: lancia prima --prepara." % clone)
+        return 1
+    if not riferimento:
+        print("Indica il commit o l'etichetta: --ripristina v1.1.0 --unita D:")
+        return 1
+    try:
+        commit = git("rev-parse", "--verify", riferimento + "^{commit}",
+                     cartella=clone, cattura=True)
+    except RuntimeError:
+        print("Non esiste «%s» in questo repository. Guarda --cronologia." % riferimento)
+        return 1
+    modifiche = git("status", "--porcelain", cartella=clone, cattura=True)
+    if modifiche and not forza:
+        print("Il clone ha modifiche locali: non lo tocco.")
+        print("Salvale con git, oppure rilancia con --forza per buttarle via.")
+        return 1
+    if modifiche:
+        git("reset", "--hard", cartella=clone)
+    git("checkout", "--detach", commit, cartella=clone, cattura=True)
+    print("Clone riportato a %s (%s)." % (riferimento, commit[:9]))
+    print("Il sito sul disco è ora quello di quella versione; --aggiorna --applica lo riporta a main.")
+    return 0
+
+
+def stato_attivita():
+    if os.name != "nt":
+        print("Attività pianificata: solo Windows (su Linux usare cron).")
+        return 0
+    uscita, testo = comando_esterno(["schtasks", "/Query", "/TN", COMPITO, "/FO", "LIST"])
+    if uscita == 0:
+        print("Attività pianificata: installata.")
+        for riga in testo.splitlines():
+            if riga.strip().startswith(("Prossima esecuzione", "Next Run", "Ultima esecuzione",
+                                        "Last Run", "Stato", "Status")):
+                print("  " + riga.strip())
+    else:
+        print("Attività pianificata: non installata (--installa --unita D:).")
+    return 0
+
+
+def stato(unita=""):
+    """Fotografia del disco: cosa c'è, quanto è aggiornato, cosa manca."""
+    print("Portatile %s" % VERSIONE)
+    print("  Python: %s" % sys.version.split()[0])
+    dati = credenziali_presenti()
+    print("  Credenziali Git: %s" % ("presenti per «%s»" % dati["username"]
+                                    if dati and dati.get("username") else "non salvate (--login)"))
+    if not unita:
+        print("  Unità: non indicata (--unita D:)")
+        return 0
+    radice = normalizza(unita)
+    if not os.path.isdir(radice):
+        print("  Unità: %s non collegata" % radice)
+        return 1
+    print("  Unità: %s" % radice)
+    try:
+        uso = shutil.disk_usage(radice)
+        print("  Spazio: %.1f GB liberi su %.1f GB" % (uso.free / 1073741824.0,
+                                                      uso.total / 1073741824.0))
+    except OSError:
+        pass
+    clone = cartella_lavoro(radice)
+    if os.path.isdir(os.path.join(clone, ".git")):
+        testa = git("rev-parse", "--short", "HEAD", cartella=clone, cattura=True)
+        ramo = git("rev-parse", "--abbrev-ref", "HEAD", cartella=clone, cattura=True)
+        quando = git("log", "-1", "--date=short", "--pretty=format:%ad",
+                     cartella=clone, cattura=True)
+        print("  Clone: ramo %s, commit %s del %s" % (ramo, testa, quando))
+        sporco = git("status", "--porcelain", cartella=clone, cattura=True)
+        print("  Clone: %s" % ("modifiche locali da decidere" if sporco else "nessuna modifica locale"))
+    else:
+        print("  Clone: assente")
+    specchio = os.path.join(radice, CARTELLA_SPECCHIO, SPECCHIO)
+    if os.path.isdir(specchio):
+        rami = git("for-each-ref", "--count=1000", "refs/heads", "refs/tags",
+                   cartella=specchio, cattura=True).splitlines()
+        print("  GitHub offline: %s (%d rami/etichette)" % (specchio, len(rami)))
+    else:
+        print("  GitHub offline: assente")
+    cartella = os.path.join(radice, NOME_ARCHIVI)
+    if os.path.isdir(cartella):
+        archivi = sorted(n for n in os.listdir(cartella) if n.endswith(".zip"))
+        print("  Archivi: %d (ultimo %s)" % (len(archivi), archivi[-1] if archivi else "nessuno"))
+    for nome in (NOME_LIBRETTO, "libretto-portatile.html", "AVVIA-Windows.cmd"):
+        print("  %s: %s" % (nome, "presente" if os.path.isfile(os.path.join(radice, nome)) else "MANCANTE"))
+    stato_attivita()
+    return 0
+
+
+def github_offline(unita, destinazione="", ramo="main"):
+    """Clona dal disco, senza Internet: è il «GitHub offline» del supporto esterno."""
+    radice = controlla_unita(unita)
+    if not radice:
+        return 1
+    specchio = os.path.join(radice, CARTELLA_SPECCHIO, SPECCHIO)
+    if not os.path.isdir(specchio):
+        print("Non c'è ancora il GitHub offline in %s." % os.path.join(radice, CARTELLA_SPECCHIO))
+        print("Lancialo con: --prepara (oppure --specchio) --unita \"%s\"" % unita)
+        return 1
+    arrivo = normalizza(destinazione) if destinazione else os.path.join(radice, "github-offline")
+    if os.path.isdir(arrivo) and os.listdir(arrivo):
+        print("La cartella di arrivo non è vuota: %s" % arrivo)
+        return 1
+    indirizzo = pathlib.Path(specchio).as_uri()
+    print("Clono dal disco (nessuna rete): %s" % indirizzo)
+    git("clone", "--branch", ramo, indirizzo, arrivo, cattura=True)
+    print("")
+    print("GitHub offline pronto: %s" % arrivo)
+    print("  Da qui si lavora anche senza Internet: git log, git checkout, git tag.")
+    print("  Per riportare i cambiamenti online serve un push verso GitHub, con le credenziali")
+    print("  del computer (%s)." % ("Windows Credential Manager" if os.name == "nt" else
+                                   "libsecret/Keychain"))
+    return 0
+
+
+# ---------------------------------------------------------------- finestra grafica
+def gui(unita=""):
+    """Una finestra sola, con i pulsanti delle cose che si fanno davvero."""
+    try:
+        import contextlib
+        import tkinter as tk
+        from tkinter import filedialog, messagebox, scrolledtext
+    except Exception as errore:                                  # niente schermo, niente tkinter
+        print("La finestra grafica non è disponibile (%s)." % errore)
+        print("Si può fare tutto da terminale: --aiuto elenca i comandi.")
+        return 1
+
+    class Finestra(tk.Tk):
+        def __init__(self):
+            super().__init__()
+            self.title("Portatile %s" % VERSIONE)
+            self.geometry("820x620")
+            self.configure(bg="#fbf6ee")
+            self.unita = tk.StringVar(value=unita)
+            self.occupato = False
+
+            testa = tk.Frame(self, bg="#14232e", padx=16, pady=12)
+            testa.pack(fill="x")
+            tk.Label(testa, text="Portatile", bg="#14232e", fg="#ffffff",
+                     font=("Segoe UI", 16, "bold")).pack(anchor="w")
+            tk.Label(testa, text="Il tuo GitHub offline, su un supporto esterno",
+                     bg="#14232e", fg="#d8e2ea", font=("Segoe UI", 10)).pack(anchor="w")
+
+            riga = tk.Frame(self, padx=12, pady=10)
+            riga.pack(fill="x")
+            tk.Label(riga, text="Unità o cartella:").pack(side="left")
+            tk.Entry(riga, textvariable=self.unita, width=42).pack(side="left", padx=6)
+            tk.Button(riga, text="Scegli…", command=self.scegli).pack(side="left")
+
+            pulsanti = tk.Frame(self, padx=12)
+            pulsanti.pack(fill="x")
+            voci = [
+                ("Prepara", lambda: prepara(self.unita.get())),
+                ("Apri il sito", lambda: apri(self.unita.get())),
+                ("Aggiorna", lambda: sincronizza(self.unita.get(), silenzioso=True)),
+                ("Verifica", lambda: verifica(self.unita.get())),
+                ("Ripara", lambda: ripara(self.unita.get())),
+                ("Stato", lambda: stato(self.unita.get())),
+                ("Cronologia", lambda: cronologia(self.unita.get())),
+                ("Libretto", self.libretto),
+                ("GitHub offline", lambda: github_offline(self.unita.get())),
+                ("Credenziali", login),
+            ]
+            for indice, (etichetta, azione) in enumerate(voci):
+                tk.Button(pulsanti, text=etichetta, width=14, command=azione).grid(
+                    row=indice // 4, column=indice % 4, padx=4, pady=4, sticky="ew")
+            for colonna in range(4):
+                pulsanti.columnconfigure(colonna, weight=1)
+
+            self.registro = scrolledtext.ScrolledText(self, height=22, bg="#1c2730", fg="#ecf1f4",
+                                                     insertbackground="#ecf1f4",
+                                                     font=("Consolas", 9))
+            self.registro.pack(fill="both", expand=True, padx=12, pady=12)
+            self.scrivi("Pronto. Scegli l'unità e premi «Prepara» la prima volta.")
+
+        def scegli(self):
+            cartella = filedialog.askdirectory(title="Scegli l'unità o la cartella")
+            if cartella:
+                self.unita.set(cartella)
+
+        def scrivi(self, testo):
+            self.registro.insert("end", testo + "\n")
+            self.registro.see("end")
+
+        def libretto(self):
+            radice = controlla_unita(self.unita.get())
+            if radice:
+                libretto(radice)
+
+        def esegui(self, azione):
+            if self.occupato:
+                return
+            self.occupato = True
+            buffer = io.StringIO()
+
+            def lavoro():
+                try:
+                    with contextlib.redirect_stdout(buffer), contextlib.redirect_stderr(buffer):
+                        azione()
+                except SystemExit:
+                    pass
+                except Exception:
+                    buffer.write("Errore: " + traceback.format_exc(limit=2))
+                finally:
+                    self.occupato = False
+                    testo = buffer.getvalue()
+                    self.after(0, lambda: self.scrivi(testo.rstrip() or "(nessuna uscita)"))
+
+            threading.Thread(target=lavoro, daemon=True).start()
+
+    finestra = Finestra()
+    # ogni pulsante passa da esegui, così la finestra non si blocca
+    for figlio in finestra.winfo_children():
+        if isinstance(figlio, tk.Frame):
+            for nipote in figlio.winfo_children():
+                if isinstance(nipote, tk.Button) and nipote.cget("text") != "Scegli…":
+                    comando = nipote.cget("command")
+                    nipote.configure(command=lambda c=comando: finestra.esegui(c))
+    finestra.mainloop()
+    return 0
+
+
 # ---------------------------------------------------------------- preparazione
 LANCIATORE_WIN = """@echo off
 rem Autore: Danilo D'Auria - licenza MIT. Apre il sito portatile dal disco.
@@ -360,7 +741,7 @@ def crea_archivio(clone, radice):
     return percorso
 
 
-def prepara(unita):
+def prepara(unita, con_specchio=True):
     radice = controlla_unita(unita)
     if not radice:
         return 1
@@ -386,8 +767,14 @@ def prepara(unita):
     print("  Lanciatori: %s" % ", ".join(os.path.basename(x) for x in lanciatori))
     if libretto(radice, silenzioso=True) == 0:
         print("  Libretto:   %s" % os.path.join(radice, NOME_LIBRETTO))
+    if con_specchio:
+        print("")
+        print("Preparo il GitHub offline (specchio completo + pacchetto)...")
+        if esegui_specchio(radice, con_pacchetto=True, silenzioso=False) != 0:
+            print("Il GitHub offline non è verificato: guarda le righe qui sopra.")
     print("")
     print("Per aprire il sito da questo disco: --apri --unita \"%s\"" % unita)
+    print("Per clonarlo senza Internet: --github-offline --unita \"%s\"" % unita)
     return 0
 
 
@@ -837,6 +1224,10 @@ def blocchi_libretto(dati):
         ("voce", NOME_SITO + "/", "il clone completo: sito, guide, PDF, immagini e storia di Git."),
         ("voce", NOME_ARCHIVI + "/sito-AAAA-MM-GG.zip",
          "il sito in un file unico, senza la storia di Git, con accanto l'impronta sha256."),
+        ("voce", CARTELLA_SPECCHIO + "/" + SPECCHIO,
+         "il GitHub offline: copia nuda del repository, con tutti i rami e le etichette."),
+        ("voce", CARTELLA_SPECCHIO + "/sito-AAAA-MM-GG.bundle",
+         "tutta la storia in un file solo, da poter riportare su un altro computer."),
         ("voce", "AVVIA-Windows.cmd", "doppio clic su Windows: apre il sito dal disco."),
         ("voce", "avvia-mac.command", "doppio clic su macOS: apre il sito dal disco."),
         ("voce", "avvia-linux.sh", "su Linux: sh avvia-linux.sh."),
@@ -901,6 +1292,39 @@ def blocchi_libretto(dati):
         ("codice", "python3 \"%s\" --ripara --unita \"%s\"" % (dati["programma"], dati["unita"])),
         ("par", "Quando il programma gira già dal disco preparato, riconosce da solo l'unità: "
                 "in quel caso --unita si può omettere."),
+
+        ("h2", "9. Il GitHub offline"),
+        ("par", "Nella cartella %s c'è una copia nuda del repository: tutti i rami, "
+                "tutte le etichette, tutta la storia. È un GitHub che vive sul disco e si può "
+                "clonare senza Internet, per lavorare o per rileggere le versioni passate."
+                % CARTELLA_SPECCHIO),
+        ("codice", "git clone \"file:///%s/%s/%s\" github-offline"
+                   % (dati["unita"].replace("\\", "/"), CARTELLA_SPECCHIO, SPECCHIO)),
+        ("par", "Il programma lo fa per voi con --github-offline. Il pacchetto .bundle nella "
+                "stessa cartella serve invece a portare la storia su un altro computer senza "
+                "copiare migliaia di file."),
+
+        ("h2", "10. Credenziali, senza scriverle da nessuna parte"),
+        ("par", "Portatile non chiede mai la parola e non la salva in un file: usa lo stesso "
+                "gestore di credenziali di git (Windows Credential Manager, libsecret su Debian, "
+                "Keychain su macOS). Le credenziali servono solo per i repository privati."),
+        ("codice", "python3 \"%s\" --login\npython3 \"%s\" --logout" % (dati["programma"], dati["programma"])),
+        ("par", "--login controlla se ci sono e, se mancano, le chiede una volta sola; --logout "
+                "le toglie dal gestore del computer. La parola non compare mai a schermo."),
+
+        ("h2", "11. La finestra grafica"),
+        ("codice", "python3 \"%s\" --gui" % dati["programma"]),
+        ("par", "Dieci pulsanti: prepara, apri, aggiorna, verifica, ripara, stato, cronologia, "
+                "libretto, GitHub offline, credenziali. Le stesse cose del terminale, per chi "
+                "preferisce non scrivere comandi."),
+
+        ("h2", "12. Cronologia e ritorno a una versione"),
+        ("codice", "python3 \"%s\" --cronologia --unita \"%s\"\n"
+                   "python3 \"%s\" --ripristina v1.1.0 --unita \"%s\""
+                   % (dati["programma"], dati["unita"], dati["programma"], dati["unita"])),
+        ("par", "--cronologia elenca i commit e le etichette. --ripristina riporta il clone a "
+                "quel commit: se ci sono modifiche locali si ferma e lo dice, per non perdere "
+                "niente. Per tornare all'ultima versione: --aggiorna --applica."),
 
         ("nota", "Programma: licenza MIT · Contenuti: CC BY-NC-SA 4.0 · Libretto generato il %s "
                  "dal programma stesso." % dati["data"]),
@@ -1079,15 +1503,6 @@ def installa(unita, ora):
     return 0
 
 
-def stato():
-    if os.name != "nt":
-        print("Lo stato dell'attività si legge solo su Windows.")
-        return 1
-    uscita, testo = comando_esterno(["schtasks", "/Query", "/TN", COMPITO, "/FO", "LIST"])
-    print(testo.strip())
-    return 0 if uscita == 0 else 1
-
-
 def disinstalla():
     if os.name != "nt":
         print("La rimozione dell'attività si fa solo su Windows.")
@@ -1103,6 +1518,9 @@ def disinstalla():
 # ---------------------------------------------------------------- avvio
 def main():
     argomenti = sys.argv[1:]
+    if "--versione" in argomenti:
+        print("Portatile %s" % VERSIONE)
+        return 0
     if "--aiuto" in argomenti or "-h" in argomenti:
         print(__doc__)
         return 0
@@ -1110,16 +1528,36 @@ def main():
     unita = UNITA or unita_predefinita()
     ora = "09:00"
     altra = ""
+    riferimento = ""
+    quanti = 20
     for posizione, argomento in enumerate(argomenti):
-        if argomento == "--unita" and posizione + 1 < len(argomenti):
+        if posizione + 1 >= len(argomenti):
+            break
+        if argomento == "--unita":
             unita = argomenti[posizione + 1]
-        elif argomento == "--ora" and posizione + 1 < len(argomenti):
+        elif argomento == "--ora":
             ora = argomenti[posizione + 1]
-        elif argomento == "--a" and posizione + 1 < len(argomenti):
+        elif argomento == "--a":
             altra = argomenti[posizione + 1]
+        elif argomento in ("--ripristina", "--commit", "--rif"):
+            riferimento = argomenti[posizione + 1]
+        elif argomento == "--quanti":
+            quanti = int(argomenti[posizione + 1]) if argomenti[posizione + 1].isdigit() else 20
 
+    if "--login" in argomenti:
+        return login()
+    if "--logout" in argomenti:
+        return logout()
     if "--stato" in argomenti:
-        return stato()
+        return stato(unita)
+    if "--cronologia" in argomenti:
+        return cronologia(unita, quanti)
+    if "--ripristina" in argomenti:
+        return ripristina(unita, riferimento, forza="--forza" in argomenti)
+    if "--github-offline" in argomenti:
+        return github_offline(unita, altra)
+    if "--gui" in argomenti:
+        return gui(unita or "")
     if "--disinstalla" in argomenti:
         return disinstalla()
     if "--installa" in argomenti:
@@ -1128,13 +1566,13 @@ def main():
             return 1
         return installa(unita, ora)
     if "--prepara" in argomenti:
-        return prepara(unita)
+        return prepara(unita, con_specchio="--senza-specchio" not in argomenti)
     if "--copia" in argomenti:
         if not altra:
             print("Indica il disco di arrivo: --copia --unita D: --a E:")
             return 1
         return copia(unita, altra)
-    if "--specchio" in argomenti:
+    if "--specchio" in argomenti or "--snapshot" in argomenti:
         return esegui_specchio(unita, con_pacchetto="--senza-pacchetto" not in argomenti,
                                silenzioso="--silenzioso" in argomenti)
     if "--sincronizza" in argomenti:

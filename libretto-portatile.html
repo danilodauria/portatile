@@ -2,14 +2,83 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<title>Libretto Portatile</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Portatile · libretto di istruzioni</title>
+<style>
+@page { size: A4; margin: 18mm 16mm; }
+body { font-family: Georgia, "Times New Roman", serif; max-width: 44rem; margin: 2rem auto;
+  padding: 0 1.2rem; line-height: 1.6; color: #1d2733; background: #fbf6ee; }
+h1 { font-size: 2rem; margin: .2em 0; }
+h2 { font-size: 1.15rem; margin: 1.8em 0 .4em; border-bottom: 1px solid #c8d0d8; padding-bottom: .2em; }
+.occhiello { text-transform: uppercase; letter-spacing: .12em; font-size: .72rem; color: #7a5a1e; margin-bottom: 0; }
+.lead { font-size: 1.05rem; }
+pre { background: #14232e; color: #ecf1f4; padding: .8em .9em; border-radius: 6px;
+  white-space: pre-wrap; font-size: .85rem; }
+.nota { font-size: .85rem; color: #5b6773; }
+a { color: #96330a; }
+</style>
 </head>
-<body style="font-family:sans-serif;max-width:720px;margin:2rem auto;line-height:1.6">
-<h1>Libretto Portatile</h1>
-<p>Questa copia è stata creata dalla PWA Portatile. Per aprirla offline, apri <code>index.html</code> dalla cartella del clone con il file manager.</p>
-<h2>Aggiornamento</h2>
-<p>Ricollega il supporto e usa la PWA per controllare gli aggiornamenti. Il clone viene sostituito con l'ultima versione del sito.</p>
-<h2>Contenuto</h2>
-<p>Il sito e i suoi contenuti restano di Danilo D'Auria, licenza CC BY-NC-SA 4.0.</p>
+<body>
+<p class="occhiello">Danilo D'Auria · Tecnologia Gentile</p>
+<h1>Portatile 1.2.0</h1>
+<p class="lead">Un clone di Git del sito su un supporto esterno (Hdd, Ssd o pendrive): un
+«GitHub offline» che si apre senza Internet, si aggiorna da GitHub e si copia su altri dischi.</p>
+
+<h2>1. Preparare il disco</h2>
+<pre>portatile --prepara --unita D:</pre>
+<p>La prima volta scarica il repository (circa 60 MB), poi crea: il clone del sito, lo specchio
+completo <code>backup-sito/sito.git</code>, un pacchetto <code>.bundle</code> con tutta la storia,
+l'archivio zip del giorno con la sua impronta SHA-256, i lanciatori e il libretto in PDF.</p>
+
+<h2>2. Aprire il sito dal disco</h2>
+<p>Windows: doppio clic su <code>AVVIA-Windows.cmd</code>. macOS: <code>avvia-mac.command</code>.
+Linux: <code>sh avvia-linux.sh</code>. Il programma accende un piccolo server locale
+(127.0.0.1) e apre il browser: così ricerca, guide e moduli funzionano come online.</p>
+<pre>portatile --apri --unita D:</pre>
+
+<h2>3. Il GitHub offline</h2>
+<p>Nella cartella <code>backup-sito</code> c'è una copia nuda del repository, con tutti i rami e
+tutte le etichette. Si può clonare senza rete:</p>
+<pre>git clone "file:///D:/portatile/backup-sito/sito.git" github-offline</pre>
+<p>Il programma lo fa per voi con <code>--github-offline --unita D:</code>.</p>
+
+<h2>4. Credenziali Git</h2>
+<p>Nessuna password è scritta nel programma o sul disco: si usano le credenziali del computer,
+le stesse di quando si clona un repository dal terminale (Windows Credential Manager, libsecret
+su Debian, Keychain su macOS). Servono solo per i repository privati.</p>
+<pre>portatile --login
+portatile --logout</pre>
+
+<h2>5. Aggiornare</h2>
+<pre>portatile --aggiorna --unita D: --applica</pre>
+<p>Elenca i commit nuovi e li applica. Con <code>--sincronizza</code> aggiorna in un colpo clone,
+specchio, archivio e libretto. Su Windows <code>--installa --unita D: --ora 09:00</code> crea
+un'attività giornaliera; <code>--stato</code> dice se c'è, <code>--disinstalla</code> la toglie.</p>
+
+<h2>6. Verificare, riparare, tornare indietro</h2>
+<pre>portatile --verifica --unita D:
+portatile --ripara --unita D:
+portatile --cronologia --unita D:
+portatile --ripristina v1.1.0 --unita D:</pre>
+<p>La verifica controlla l'integrità di clone e specchio (git fsck), le impronte degli archivi e
+dei pacchetti, la presenza di lanciatori e libretto. Il ripristino si ferma se ci sono modifiche
+locali, per non perdere niente: <code>--aggiorna --applica</code> riporta tutto a main.</p>
+
+<h2>7. La finestra grafica</h2>
+<pre>portatile --gui</pre>
+<p>Dieci pulsanti — prepara, apri, aggiorna, verifica, ripara, stato, cronologia, libretto,
+GitHub offline, credenziali — per chi preferisce non scrivere comandi.</p>
+
+<h2>8. Se qualcosa non torna</h2>
+<p><b>«Unità non collegata o non scrivibile»</b>: controllare la lettera del disco e che non sia
+in sola lettura. <b>«Python non risulta installato»</b>: aprire <code>index.html</code> dal clone,
+oppure usare il pacchetto .exe di Windows. <b>«Il clone ha modifiche locali»</b>: il disco è stato
+modificato a mano, decidere se tenerle o usare <code>--forza</code>.</p>
+
+<h2>Licenze</h2>
+<p>Codice: MIT. Contenuti: CC BY-NC-SA 4.0. Autore: Danilo D'Auria ·
+<a href="https://danilodauria.github.io/">danilodauria.github.io</a>.</p>
+<p class="nota">Il programma scrive il libretto in PDF da sé con <code>--libretto</code>:
+questa pagina è la versione da leggere a schermo.</p>
 </body>
 </html>

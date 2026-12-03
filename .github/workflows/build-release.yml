@@ -1,4 +1,4 @@
-name: Build and publish releases
+name: Compila e pubblica i pacchetti
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag to release (e.g. v1.1.0)'
+        description: 'Etichetta da pubblicare (es. v1.2.0)'
         required: false
         default: ''
 
@@ -18,63 +18,86 @@ env:
   TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
-  build-windows:
-    name: Build Windows .exe
+  windows:
+    name: Windows (.exe)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.x'
-      - name: Build executable
+      - name: Prova che il programma parta
+        run: python portatile.py --versione
+      - name: Compila l'eseguibile
         run: |
           python -m pip install --upgrade pip pyinstaller
-          pyinstaller --onefile --name portatile portatile.py
-      - name: Rename artifact
+          pyinstaller --onefile --name portatile --icon icon.ico portatile.py
+          dist\portatile.exe --versione
+      - name: Rinomina
         shell: bash
-        run: |
-          mv dist/portatile.exe "dist/portatile-${TAG}-windows.exe"
+        run: mv dist/portatile.exe "dist/portatile-${TAG}-windows.exe"
       - uses: actions/upload-artifact@v4
         with:
           name: windows-exe
           path: dist/portatile-*-windows.exe
 
-  build-linux:
-    name: Build Linux .deb
+  linux:
+    name: Linux (.deb)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build .deb package
+      - name: Prova che il programma parta
+        run: python3 portatile.py --versione
+      - name: Costruisci il pacchetto Debian
         run: bash scripts/build-deb.sh
+      - name: Controlla il pacchetto
+        run: |
+          dpkg-deb --info portatile-*-linux.deb
+          dpkg-deb --contents portatile-*-linux.deb | grep -E 'portatile$|\.desktop$|\.png$'
       - uses: actions/upload-artifact@v4
         with:
           name: linux-deb
           path: portatile-*-linux.deb
 
-  build-macos:
-    name: Build macOS .dmg
+  macos:
+    name: macOS (.dmg)
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build .dmg
+      - name: Prova che il programma parta
+        run: python3 portatile.py --versione
+      - name: Costruisci app e dmg
         run: bash scripts/build-dmg.sh
+      - name: Controlla il disco
+        run: hdiutil imageinfo portatile-*-macos.dmg | head -20
       - uses: actions/upload-artifact@v4
         with:
           name: macos-dmg
           path: portatile-*-macos.dmg
 
   release:
-    name: Publish GitHub Release
-    needs: [build-windows, build-linux, build-macos]
+    name: Pubblica la release
+    needs: [windows, linux, macos]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
           merge-multiple: true
-      - name: Create release
+      - name: Elenca i pacchetti
+        run: ls -lh artifacts
+      - name: Crea la release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.tag || github.ref_name }}
+          name: ${{ inputs.tag || github.ref_name }}
           files: artifacts/*
           generate_release_notes: true
+          body: |
+            Portatile: il tuo GitHub a casa, su un supporto esterno.
+
+            - **Windows 10/11**: `portatile-${{ inputs.tag || github.ref_name }}-windows.exe`
+            - **Debian/Ubuntu/Mint**: `portatile-${{ inputs.tag || github.ref_name }}-linux.deb`
+            - **macOS**: `portatile-${{ inputs.tag || github.ref_name }}-macos.dmg`
+
+            Codice MIT · contenuti CC BY-NC-SA 4.0 · nessun account, nessun tracciamento.

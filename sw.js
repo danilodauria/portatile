@@ -1,5 +1,7 @@
-const CACHE = 'portatile-pwa-v3';
-const ASSETS = [
+/* Portatile 1.2.0 — service worker.
+   La pagina e i suoi file si aprono anche senza rete; le chiamate a GitHub non si toccano. */
+const CACHE = 'portatile-v4';
+const CASA = [
   './',
   './index.html',
   './styles.css',
@@ -7,16 +9,51 @@ const ASSETS = [
   './fflate.min.js',
   './manifest.webmanifest',
   './icon.svg',
+  './icon-192.png',
+  './icon-512.png',
   './libretto-portatile.html'
 ];
-self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+
+self.addEventListener('install', (evento) => {
+  evento.waitUntil(
+    caches.open(CACHE).then((c) => c.addAll(CASA)).then(() => self.skipWaiting())
+  );
 });
-self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+
+self.addEventListener('activate', (evento) => {
+  evento.waitUntil(
+    caches.keys()
+      .then((chiavi) => Promise.all(chiavi.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
 });
-self.addEventListener('fetch', (e) => {
-  const url = new URL(e.request.url);
-  if (url.origin !== self.location.origin) return;
-  e.respondWith(caches.match(e.request).then((r) => r || fetch(e.request)));
+
+self.addEventListener('fetch', (evento) => {
+  const richiesta = evento.request;
+  if (richiesta.method !== 'GET') return;
+  const url = new URL(richiesta.url);
+  if (url.origin !== self.location.origin) return;          // GitHub resta in rete
+
+  if (richiesta.mode === 'navigate') {
+    evento.respondWith(
+      fetch(richiesta)
+        .then((risposta) => {
+          const copia = risposta.clone();
+          caches.open(CACHE).then((c) => c.put('./index.html', copia));
+          return risposta;
+        })
+        .catch(() => caches.match('./index.html'))
+    );
+    return;
+  }
+
+  evento.respondWith(
+    caches.match(richiesta).then((trovata) => trovata || fetch(richiesta).then((risposta) => {
+      if (risposta && risposta.ok && risposta.type === 'basic') {
+        const copia = risposta.clone();
+        caches.open(CACHE).then((c) => c.put(richiesta, copia));
+      }
+      return risposta;
+    }))
+  );
 });

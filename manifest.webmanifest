@@ -1,14 +1,24 @@
 {
-  "name": "Portatile",
+  "name": "Portatile — il tuo GitHub offline",
   "short_name": "Portatile",
-  "description": "Clone completo di danilodauria.github.io su supporto esterno, apertura offline, aggiornamenti e libretto PDF.",
+  "description": "Clone del sito su Hdd, Ssd o pendrive: si apre senza Internet, si aggiorna da GitHub e si porta in tasca. Con credenziali Git del computer.",
   "start_url": "./index.html",
   "scope": "./",
+  "id": "./",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#14232e",
   "theme_color": "#14232e",
   "lang": "it",
+  "categories": ["productivity", "utilities"],
   "icons": [
-    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Prepara la copia", "url": "./index.html#pwa" },
+    { "name": "Libretto", "url": "./libretto-portatile.html" }
   ]
 }

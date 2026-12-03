@@ -1,193 +1,266 @@
+/* Portatile 1.2.0 — la PWA scrive solo dentro una sottocartella «Portatile».
+   Autore: Danilo D'Auria · licenza MIT. */
 const $ = (id) => document.getElementById(id);
-const logEl = $('log');
-function log(msg){ logEl.textContent += msg + "\n"; logEl.scrollTop = logEl.scrollHeight; }
-
-let dirHandle = null;
+const SOTTO_CARTELLA = 'Portatile';
 const REPO_ZIP = 'https://github.com/danilodauria/danilodauria.github.io/archive/refs/heads/main.zip';
 const REPO_API = 'https://api.github.com/repos/danilodauria/danilodauria.github.io/commits/main';
+const LANCIATORI = ['AVVIA-Windows.cmd', 'avvia-mac.command', 'avvia-linux.sh'];
 
-async function pickDirectory(){
+let cartellaScelta = null;
+
+function log(msg) {
+  const el = $('log');
+  el.textContent += msg + '\n';
+  el.scrollTop = el.scrollHeight;
+}
+function avanzamento(percento, testo) {
+  $('avanzamento').style.width = Math.max(0, Math.min(100, percento)) + '%';
+  if (testo) $('target').textContent = testo;
+}
+function attiva(pulsanti) {
+  for (const id of ['btnPrepare', 'btnUpdate', 'btnVerify']) {
+    $(id).disabled = !pulsanti || !cartellaScelta;
+  }
+  $('btnPick').disabled = pulsanti === false;
+}
+
+async function scegliCartella() {
+  if (!window.showDirectoryPicker) {
+    log('Questo browser non permette di scegliere una cartella. Serve Chrome o Edge da computer.');
+    return;
+  }
   try {
-    dirHandle = await window.showDirectoryPicker({ mode:'readwrite' });
-    $('target').textContent = 'Cartella selezionata: ' + dirHandle.name;
-    $('btnPrepare').disabled = false;
-    $('btnUpdate').disabled = false;
-    $('btnVerify').disabled = false;
-    log('Cartella selezionata: ' + dirHandle.name);
+    cartellaScelta = await window.showDirectoryPicker({ mode: 'readwrite' });
+    $('target').textContent = 'Cartella scelta: ' + cartellaScelta.name +
+      ' → la copia andrà in «' + SOTTO_CARTELLA + '».';
+    log('Cartella scelta: ' + cartellaScelta.name);
+    log('Scriverò solo dentro «' + SOTTO_CARTELLA + '»: il resto della cartella non viene toccato.');
+    attiva(true);
   } catch (e) {
-    log('Selezione annullata o non supportata: ' + e.message);
+    log('Selezione annullata: ' + e.message);
   }
 }
 
-async function clearDir(handle){
-  for await (const [name, entry] of handle.entries()) {
-    await handle.removeEntry(name, { recursive: entry.kind === 'directory' });
+async function cartellaPortatile(crea) {
+  return cartellaScelta.getDirectoryHandle(SOTTO_CARTELLA, { create: !!crea });
+}
+
+async function svuotaSoloPortatile(radice) {
+  let quanti = 0;
+  for await (const [nome, voce] of radice.entries()) {
+    await radice.removeEntry(nome, { recursive: voce.kind === 'directory' });
+    quanti++;
+  }
+  return quanti;
+}
+
+async function cartella(radice, percorso) {
+  const pezzi = percorso.split('/').filter(Boolean);
+  let attuale = radice;
+  for (const pezzo of pezzi) attuale = await attuale.getDirectoryHandle(pezzo, { create: true });
+  return attuale;
+}
+
+async function scrivi(radice, percorso, dati) {
+  const pezzi = percorso.split('/').filter(Boolean);
+  const nome = pezzi.pop();
+  const dove = await cartella(radice, pezzi.join('/'));
+  const file = await dove.getFileHandle(nome, { create: true });
+  const scrittura = await file.createWritable();
+  await scrittura.write(dati);
+  await scrittura.close();
+}
+
+async function leggi(radice, percorso) {
+  try {
+    const pezzi = percorso.split('/').filter(Boolean);
+    const nome = pezzi.pop();
+    const dove = await cartella(radice, pezzi.join('/'));
+    const file = await dove.getFileHandle(nome);
+    return await (await file.getFile()).text();
+  } catch (e) {
+    return '';
   }
 }
 
-async function ensureDir(handle, path){
-  const parts = path.split('/').filter(Boolean);
-  let cur = handle;
-  for (const p of parts) cur = await cur.getDirectoryHandle(p, { create:true });
-  return cur;
+async function commitGitHub() {
+  const risposta = await fetch(REPO_API, { headers: { Accept: 'application/vnd.github+json' } });
+  if (!risposta.ok) throw new Error('GitHub risponde ' + risposta.status);
+  return (await risposta.json()).sha;
 }
 
-async function writeFile(handle, path, data){
-  const parts = path.split('/').filter(Boolean);
-  const name = parts.pop();
-  const dir = await ensureDir(handle, parts.join('/'));
-  const fh = await dir.getFileHandle(name, { create:true });
-  const w = await fh.createWritable();
-  await w.write(data);
-  await w.close();
-}
-
-async function fetchCommit(){
-  const r = await fetch(REPO_API, { headers: { 'Accept':'application/vnd.github+json' } });
-  if (!r.ok) throw new Error('GitHub API: ' + r.status);
-  const j = await r.json();
-  return j.sha;
-}
-
-async function fetchRepo(){
-  log('Scarico il repository da GitHub...');
-  const r = await fetch(REPO_ZIP);
-  if (!r.ok) throw new Error('Download zip: ' + r.status);
-  const buf = await r.arrayBuffer();
-  log('Download completato (' + (buf.byteLength/1048576).toFixed(1) + ' MB). Estraggo...');
-  const unzipped = fflate.unzipSync(new Uint8Array(buf));
-  // strip top-level folder
-  const files = {};
-  for (const [k, v] of Object.entries(unzipped)) {
-    const parts = k.split('/');
-    parts.shift(); // remove repo-main/
-    const path = parts.join('/');
-    if (!path || path.endsWith('/')) continue;
-    files[path] = v;
+async function scaricaSito() {
+  log('Scarico il sito da GitHub (una volta sola)...');
+  const risposta = await fetch(REPO_ZIP);
+  if (!risposta.ok) throw new Error('Download non riuscito: ' + risposta.status);
+  const dati = await risposta.arrayBuffer();
+  log('Scaricati ' + (dati.byteLength / 1048576).toFixed(1) + ' MB. Estraggo...');
+  const dentro = fflate.unzipSync(new Uint8Array(dati));
+  const file = {};
+  for (const [chiave, valore] of Object.entries(dentro)) {
+    const pezzi = chiave.split('/');
+    pezzi.shift();
+    const percorso = pezzi.join('/');
+    if (!percorso || percorso.endsWith('/')) continue;
+    file[percorso] = valore;
   }
-  return files;
+  return file;
 }
 
-function makeLaunchers(){
-  const win = `@echo off\r\nrem Portatile - apre il sito dal disco.\r\nset DOVE=%~dp0\r\nwhere py >nul 2>nul && (py "%DOVE%strumenti\\portatile.py" --apri & goto :eof)\r\nwhere python >nul 2>nul && (python "%DOVE%strumenti\\portatile.py" --apri & goto :eof)\r\nstart "" "%DOVE%index.html"\r\n`;
-  const mac = `#!/bin/sh\n# Portatile - apre il sito dal disco.\nDOVE=$(cd "$(dirname "$0")" && pwd)\nif command -v python3 >/dev/null 2>&1; then\n  exec python3 "$DOVE/strumenti/portatile.py" --apri\nfi\nopen "$DOVE/index.html"\n`;
-  const linux = `#!/bin/sh\n# Portatile - apre il sito dal disco.\nDOVE=$(cd "$(dirname "$0")" && pwd)\nif command -v python3 >/dev/null 2>&1; then\n  exec python3 "$DOVE/strumenti/portatile.py" --apri\nfi\nxdg-open "$DOVE/index.html" 2>/dev/null || true\n`;
-  return { 'AVVIA-Windows.cmd': new TextEncoder().encode(win),
-           'avvia-mac.command': new TextEncoder().encode(mac),
-           'avvia-linux.sh': new TextEncoder().encode(linux) };
+function lanciatori() {
+  const win = '@echo off\r\nrem Portatile — apre il sito dal disco.\r\nset DOVE=%~dp0\r\n' +
+    'where py >nul 2>nul && (py "%DOVE%strumenti\\portatile.py" --apri & goto :eof)\r\n' +
+    'where python >nul 2>nul && (python "%DOVE%strumenti\\portatile.py" --apri & goto :eof)\r\n' +
+    'start "" "%DOVE%index.html"\r\n';
+  const mac = '#!/bin/sh\n# Portatile — apre il sito dal disco.\nDOVE=$(cd "$(dirname "$0")" && pwd)\n' +
+    'if command -v python3 >/dev/null 2>&1; then exec python3 "$DOVE/strumenti/portatile.py" --apri; fi\n' +
+    'open "$DOVE/index.html"\n';
+  const linux = '#!/bin/sh\n# Portatile — apre il sito dal disco.\nDOVE=$(cd "$(dirname "$0")" && pwd)\n' +
+    'if command -v python3 >/dev/null 2>&1; then exec python3 "$DOVE/strumenti/portatile.py" --apri; fi\n' +
+    'xdg-open "$DOVE/index.html" 2>/dev/null || true\n';
+  const codifica = new TextEncoder();
+  return {
+    'AVVIA-Windows.cmd': codifica.encode(win),
+    'avvia-mac.command': codifica.encode(mac),
+    'avvia-linux.sh': codifica.encode(linux)
+  };
 }
 
-function makeManual(){
-  const html = `<!doctype html><html lang="it"><head><meta charset="utf-8"><title>Libretto Portatile</title></head><body style="font-family:sans-serif;max-width:720px;margin:2rem auto;line-height:1.6">
-<h1>Libretto Portatile</h1>
-<p>Questa copia è stata creata dalla PWA Portatile. Per aprirla offline, apri <code>index.html</code> dalla cartella del clone con il file manager.</p>
-<h2>Aggiornamento</h2>
-<p>Ricollega il supporto e usa la PWA per controllare gli aggiornamenti. Il clone viene sostituito con l'ultima versione del sito.</p>
-<h2>Contenuti</h2>
-<p>Il sito e i suoi contenuti restano di Danilo D'Auria, licenza CC BY-NC-SA 4.0.</p>
-</body></html>`;
+function libretto() {
+  const html = '<!doctype html><html lang="it"><head><meta charset="utf-8">' +
+    '<title>Libretto Portatile</title><style>body{font-family:Georgia,serif;max-width:44rem;' +
+    'margin:2rem auto;padding:0 1.2rem;line-height:1.6;color:#1d2733}code{background:#eef1f4;' +
+    'padding:.1rem .3rem;border-radius:3px}</style></head><body>' +
+    '<h1>Portatile — libretto</h1>' +
+    '<p>Questa copia è stata preparata dalla PWA Portatile. Contiene il sito di ' +
+    'danilodauria.github.io e i lanciatori per aprirlo dal disco.</p>' +
+    '<h2>Aprire il sito</h2><p>Windows: doppio clic su <code>AVVIA-Windows.cmd</code>. ' +
+    'macOS: <code>avvia-mac.command</code>. Linux: <code>sh avvia-linux.sh</code>. ' +
+    'Senza Python si può aprire <code>index.html</code>: si perde solo la ricerca locale.</p>' +
+    '<h2>Aggiornare</h2><p>Ricollega il supporto, apri la PWA e premi «Controlla aggiornamenti», ' +
+    'oppure usa il programma: <code>portatile --aggiorna --applica --unita D:</code>.</p>' +
+    '<h2>GitHub offline</h2><p>La PWA copia il sito. Per avere anche la storia di Git serve il ' +
+    'programma: <code>portatile --prepara --unita D:</code> crea <code>backup-sito/sito.git</code>, ' +
+    'un repository da clonare senza Internet.</p>' +
+    '<h2>Licenze</h2><p>Programma: MIT. Contenuti del sito: CC BY-NC-SA 4.0. ' +
+    'Autore: Danilo D\'Auria.</p></body></html>';
   return new TextEncoder().encode(html);
 }
 
-async function prepareClone(){
-  if (!dirHandle) { log('Seleziona prima una cartella.'); return; }
+async function sha256(dati) {
+  const impronta = await crypto.subtle.digest('SHA-256', dati);
+  return [...new Uint8Array(impronta)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function prepara() {
+  if (!cartellaScelta) { log('Scegli prima una cartella.'); return; }
+  if (!$('conferma').checked) {
+    log('Metti la spunta di conferma: così è chiaro che la sottocartella «' + SOTTO_CARTELLA + '» viene rifatta.');
+    return;
+  }
+  attiva(false);
   try {
-    log('Preparo il clone (svuoto la cartella)...');
-    await clearDir(dirHandle);
-    const files = await fetchRepo();
-    const count = Object.keys(files).length;
-    log('File da scrivere: ' + count);
-    let done = 0;
-    for (const [path, data] of Object.entries(files)) {
-      await writeFile(dirHandle, path, data);
-      done++;
-      if (done % 50 === 0) log('Scritti ' + done + '/' + count);
+    const radice = await cartellaPortatile(true);
+    const tolti = await svuotaSoloPortatile(radice);
+    log('Svuotata solo la sottocartella «' + SOTTO_CARTELLA + '» (' + tolti + ' voci).');
+    avanzamento(5, 'Scarico il sito...');
+    const file = await scaricaSito();
+    const nomi = Object.keys(file);
+    log('File da scrivere: ' + nomi.length);
+    let fatti = 0;
+    for (const [percorso, dati] of Object.entries(file)) {
+      await scrivi(radice, percorso, dati);
+      fatti++;
+      if (fatti % 100 === 0) avanzamento(5 + (fatti / nomi.length) * 75, 'Scrivo ' + fatti + '/' + nomi.length + '...');
+      if (fatti % 500 === 0) log('Scritti ' + fatti + '/' + nomi.length);
     }
-    // launchers
-    const launchers = makeLaunchers();
-    for (const [name, data] of Object.entries(launchers)) await writeFile(dirHandle, name, data);
-    // manual
-    await writeFile(dirHandle, 'libretto-portatile.html', makeManual());
-    // commit marker
-    const sha = await fetchCommit();
-    await writeFile(dirHandle, '.portatile-commit', new TextEncoder().encode(sha + '\n'));
-    // archive
-    log('Creo archivio zip...');
-    const archDir = await ensureDir(dirHandle, 'archivi');
-    const stamp = new Date().toISOString().slice(0,10);
-    const zipName = 'sito-' + stamp + '.zip';
-    const zipData = fflate.zipSync(files);
-    const fh = await archDir.getFileHandle(zipName, { create:true });
-    const w = await fh.createWritable(); await w.write(zipData); await w.close();
-    log('Clone pronto. Commit: ' + sha.slice(0,9));
-    log('File totali: ' + (count + Object.keys(launchers).length + 2));
+    for (const [nome, dati] of Object.entries(lanciatori())) await scrivi(radice, nome, dati);
+    await scrivi(radice, 'libretto-portatile.html', libretto());
+    log('Creo l\'archivio zip del giorno...');
+    const zip = fflate.zipSync(file);
+    const giorno = new Date().toISOString().slice(0, 10);
+    const nomeZip = 'sito-' + giorno + '.zip';
+    await scrivi(radice, 'archivi/' + nomeZip, zip);
+    const firma = await sha256(zip);
+    await scrivi(radice, 'archivi/' + nomeZip + '.sha256', new TextEncoder().encode(firma + '  ' + nomeZip + '\n'));
+    const commit = await commitGitHub();
+    await scrivi(radice, '.portatile-commit', new TextEncoder().encode(commit + '\n'));
+    avanzamento(100, 'Copia pronta: commit ' + commit.slice(0, 9));
+    log('Copia pronta. Commit: ' + commit.slice(0, 9));
+    log('Archivio: archivi/' + nomeZip + ' (sha256 ' + firma.slice(0, 16) + '…)');
+    log('Apri il sito con AVVIA-Windows.cmd, avvia-mac.command o avvia-linux.sh.');
   } catch (e) {
     log('ERRORE: ' + e.message);
+    avanzamento(0, 'Non riuscito: ' + e.message);
+  } finally {
+    attiva(true);
   }
 }
 
-async function checkUpdate(){
-  if (!dirHandle) { log('Seleziona prima una cartella.'); return; }
+async function controllaAggiornamenti() {
+  if (!cartellaScelta) { log('Scegli prima una cartella.'); return; }
+  attiva(false);
   try {
-    // read local commit
-    let local = '';
-    try {
-      const fh = await dirHandle.getFileHandle('.portatile-commit');
-      const f = await fh.getFile();
-      local = (await f.text()).trim();
-    } catch(e) { local = ''; }
-    const remote = await fetchCommit();
-    if (!local) {
-      log('Nessun marker locale. Esegui "Prepara clone".');
+    const radice = await cartellaPortatile(false);
+    const locale = (await leggi(radice, '.portatile-commit')).trim();
+    const remoto = await commitGitHub();
+    if (!locale) {
+      log('Nessun segno di una copia precedente: usa «Prepara la copia».');
       return;
     }
-    if (local === remote) {
-      log('Già aggiornato (commit ' + remote.slice(0,9) + ').');
+    if (locale === remoto) {
+      log('Già aggiornato: commit ' + remoto.slice(0, 9) + '.');
+      avanzamento(100, 'Già aggiornato (' + remoto.slice(0, 9) + ').');
     } else {
-      log('Aggiornamento disponibile: ' + local.slice(0,9) + ' -> ' + remote.slice(0,9));
-      log('Esegui di nuovo "Prepara clone" per sostituire il clone.');
+      log('Novità disponibili: ' + locale.slice(0, 9) + ' → ' + remoto.slice(0, 9) + '.');
+      log('Metti la spunta e premi «Prepara la copia» per sostituire solo la sottocartella.');
+      avanzamento(50, 'Aggiornamento disponibile.');
     }
   } catch (e) {
     log('ERRORE: ' + e.message);
+  } finally {
+    attiva(true);
   }
 }
 
-async function verifyClone(){
-  if (!dirHandle) { log('Seleziona prima una cartella.'); return; }
+async function verifica() {
+  if (!cartellaScelta) { log('Scegli prima una cartella.'); return; }
+  attiva(false);
   try {
-    let local = '';
-    try {
-      const fh = await dirHandle.getFileHandle('.portatile-commit');
-      const f = await fh.getFile();
-      local = (await f.text()).trim();
-    } catch(e) { local = ''; }
-    const remote = await fetchCommit();
-    log('Verifica clone...');
-    log('Commit locale: ' + (local || '(assente)'));
-    log('Commit GitHub: ' + remote);
-    if (local && local === remote) log('Commit allineato.'); else if (local) log('ATTENZIONE: commit diverso.');
-    // count files
-    let count = 0;
-    async function walk(h){
-      for await (const [name, entry] of h.entries()){
-        if (entry.kind === 'directory') await walk(entry);
-        else count++;
+    const radice = await cartellaPortatile(false);
+    const locale = (await leggi(radice, '.portatile-commit')).trim();
+    log('Commit della copia: ' + (locale || '(assente)'));
+    let file = 0;
+    async function conta(maniglia) {
+      for await (const [, voce] of maniglia.entries()) {
+        if (voce.kind === 'directory') await conta(voce); else file++;
       }
     }
-    await walk(dirHandle);
-    log('File presenti sul supporto: ' + count);
-    for (const name of ['AVVIA-Windows.cmd','avvia-mac.command','avvia-linux.sh','libretto-portatile.html']) {
-      try { await dirHandle.getFileHandle(name); log('OK: ' + name); }
-      catch(e){ log('MANCANTE: ' + name); }
+    await conta(radice);
+    log('File presenti: ' + file);
+    for (const nome of [...LANCIATORI, 'libretto-portatile.html', 'index.html']) {
+      const trovato = await leggi(radice, nome);
+      log((trovato ? 'OK: ' : 'MANCANTE: ') + nome);
     }
+    const archivi = await cartellaPortatile(true).then((r) => r.getDirectoryHandle('archivi', { create: true }));
+    for await (const [nome, voce] of archivi.entries()) {
+      if (voce.kind !== 'file' || !nome.endsWith('.zip')) continue;
+      const atteso = (await leggi(radice, 'archivi/' + nome + '.sha256')).split(/\s+/)[0];
+      if (!atteso) { log('Archivio senza impronta: ' + nome); continue; }
+      const dati = await (await voce.getFile()).arrayBuffer();
+      const firma = await sha256(dati);
+      log((firma === atteso ? 'Impronta giusta: ' : 'IMPRONTA DIVERSA: ') + nome);
+    }
+    avanzamento(100, 'Verifica terminata.');
     log('Verifica terminata.');
   } catch (e) {
     log('ERRORE: ' + e.message);
+  } finally {
+    attiva(true);
   }
 }
 
-$('btnPick').addEventListener('click', pickDirectory);
-$('btnPrepare').addEventListener('click', prepareClone);
-$('btnUpdate').addEventListener('click', checkUpdate);
-$('btnVerify').addEventListener('click', verifyClone);
-$('btnManual').addEventListener('click', () => window.open('libretto-portatile.html','_blank'));
+$('btnPick').addEventListener('click', scegliCartella);
+$('btnPrepare').addEventListener('click', prepara);
+$('btnUpdate').addEventListener('click', controllaAggiornamenti);
+$('btnVerify').addEventListener('click', verifica);

@@ -3,60 +3,144 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Portatile — versione web</title>
+<title>Portatile 1.2.0 — il tuo GitHub offline, su un supporto esterno</title>
+<meta name="description" content="Portatile: clone di Git del tuo sito su Hdd, Ssd o pendrive. Un GitHub offline da consultare senza Internet, con le credenziali del computer, la verifica delle impronte e il libretto in PDF. Programma Python senza dipendenze, PWA installabile su Windows, macOS, Linux, Android e iOS.">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#14232e">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header>
-  <div class="hero">
-    <h1>Portatile</h1>
-    <p>Clone completo di danilodauria.github.io su un supporto esterno: si apre offline, si aggiorna da GitHub e si copia su altri dischi.</p>
+<header class="hero">
+  <div class="hero-in">
+    <p class="occhiello">Danilo D'Auria · Tecnologia Gentile</p>
+    <h1>Portatile <span class="v">1.2.0</span></h1>
+    <p class="sotto">Il tuo GitHub a casa: un clone completo su Hdd, Ssd o pendrive che si apre
+      anche senza Internet, si aggiorna da GitHub e si porta in tasca.</p>
     <div class="downloads">
-      <a class="btn" href="./index.html">Usa la PWA online</a>
-      <a class="btn secondary" href="https://github.com/danilodauria/portatile/releases/download/v1.1.0/portatile-v1.1.0-windows.exe" target="_blank" rel="noopener">Download Windows (.exe)</a>
-      <a class="btn secondary" href="https://github.com/danilodauria/portatile/releases/download/v1.1.0/portatile-v1.1.0-linux.deb" target="_blank" rel="noopener">Download Linux (.deb)</a>
-      <a class="btn secondary" href="https://github.com/danilodauria/portatile/releases/download/v1.1.0/portatile-v1.1.0-macos.dmg" target="_blank" rel="noopener">Download macOS (.dmg)</a>
-      <a class="btn secondary" href="https://github.com/danilodauria/portatile" target="_blank" rel="noopener">Codice sorgente</a>
+      <a class="btn" href="https://github.com/danilodauria/portatile/releases/download/v1.2.0/portatile-v1.2.0-windows.exe" rel="noopener">Windows · .exe</a>
+      <a class="btn" href="https://github.com/danilodauria/portatile/releases/download/v1.2.0/portatile-v1.2.0-linux.deb" rel="noopener">Linux · .deb</a>
+      <a class="btn" href="https://github.com/danilodauria/portatile/releases/download/v1.2.0/portatile-v1.2.0-macos.dmg" rel="noopener">macOS · .dmg</a>
+      <a class="btn secondario" href="#pwa">Usa la PWA qui</a>
     </div>
+    <p class="nota">Gratuito · codice MIT · contenuti CC BY-NC-SA 4.0 · nessun account, nessun tracciamento</p>
   </div>
 </header>
+
 <main>
-<div class="card">
-<p>Questa PWA crea una copia esatta di <code>danilodauria.github.io</code> su un supporto esterno rimovibile e funziona anche offline. Usa il browser (Chrome/Edge consigliati) con accesso al file system locale.</p>
-<div class="row">
-<button id="btnPick">1. Scegli unità/cartella</button>
-<button id="btnPrepare" disabled>2. Prepara clone</button>
-<button id="btnUpdate" disabled>3. Controlla/aggiorna</button>
-<button id="btnVerify" disabled>4. Verifica clone</button>
-</div>
-<p class="status" id="target">Nessuna cartella selezionata.</p>
-</div>
+<section class="tre">
+  <article class="scheda">
+    <h3>Un GitHub offline</h3>
+    <p>Oltre al sito, sul disco resta una copia nuda del repository con tutti i rami e le
+      etichette: si clona in locale con <code>git clone</code>, si legge la storia, si torna a
+      una versione. Senza rete e senza dipendere da GitHub.</p>
+  </article>
+  <article class="scheda">
+    <h3>Il sito si apre davvero</h3>
+    <p>Un piccolo server locale (solo su 127.0.0.1) apre il sito dal disco: ricerca, guide e
+      moduli funzionano come online. In più l'archivio zip del giorno con la sua impronta
+      SHA-256, per conservarlo.</p>
+  </article>
+  <article class="scheda">
+    <h3>Credenziali del computer</h3>
+    <p>Nessuna password dentro il programma: usa lo stesso gestore di git — Windows Credential
+      Manager, libsecret su Debian, Keychain su macOS — come quando si clona un repository dal
+      terminale.</p>
+  </article>
+</section>
 
-<div class="card">
-<h3>Apertura offline</h3>
-<p>Il clone viene scritto sul supporto scelto. Per aprirlo offline, apri <code>index.html</code> dalla cartella del clone con il file manager. I browser moderni aprono il sito locale con gli asset relativi.</p>
-<button id="btnManual" class="secondary">Apri libretto istruzioni</button>
-</div>
+<section class="blocco" id="pwa">
+  <h2>La PWA, qui nel browser</h2>
+  <p class="intro">Scegli una cartella (per esempio quella del pendrive), premi «Prepara» e la
+    PWA scrive una copia del sito <b>dentro una sottocartella «Portatile»</b>. Non tocca niente
+    di quello che c'è fuori: serve solo Chrome, Edge o un browser con accesso ai file.</p>
+  <div class="pannello">
+    <div class="riga">
+      <button id="btnPick" class="btn">1. Scegli la cartella</button>
+      <button id="btnPrepare" class="btn secondario" disabled>2. Prepara la copia</button>
+      <button id="btnUpdate" class="btn secondario" disabled>3. Controlla aggiornamenti</button>
+      <button id="btnVerify" class="btn secondario" disabled>4. Verifica</button>
+    </div>
+    <p class="stato" id="target">Nessuna cartella scelta.</p>
+    <label class="conferma"><input type="checkbox" id="conferma"> Confermo di voler rifare la
+      copia dentro «Portatile» (la vecchia copia in quella sottocartella viene sostituita).</label>
+    <div class="barra" aria-hidden="true"><span id="avanzamento"></span></div>
+    <div class="registro" id="log" role="log" aria-live="polite"></div>
+  </div>
+  <p class="nota">La PWA scrive i file; per il «GitHub offline» con la storia di Git serve il
+    programma: <code>portatile.py --prepara --unita D:</code>.</p>
+</section>
 
-<div class="card">
-<h3>Area riservata</h3>
-<p>I programmi protetti (portatile e futuri) sono nel repository privato <code>danilodauria/riservati</code>. L'accesso avviene con le credenziali Git dell'account (token o Git Credential Manager); al primo clone Git chiede l'autenticazione e le salva nel gestore credenziali del sistema (Windows Credential Manager, libsecret su Linux, Keychain su macOS).</p>
-<a class="btn secondary" href="https://github.com/danilodauria/riservati" target="_blank" rel="noopener">Apri area riservata (richiede accesso)</a>
-</div>
+<section class="blocco">
+  <h2>Installabile su ogni sistema</h2>
+  <div class="due">
+    <div>
+      <h3>Come programma</h3>
+      <ul class="elenco">
+        <li><b>Windows 10 e 11</b>: scarica il .exe e avvialo. Non serve Python installato.</li>
+        <li><b>Debian, Ubuntu, Mint</b>: <code>sudo apt install ./portatile-v1.2.0-linux.deb</code>,
+          poi <code>portatile --gui</code>.</li>
+        <li><b>macOS</b>: apri il .dmg, trascina Portatile in Applicazioni, poi
+          <code>portatile --gui</code>.</li>
+        <li><b>Da sorgente</b>, su qualsiasi sistema: <code>python3 portatile.py --aiuto</code>.
+          Solo libreria standard, niente da installare.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Come app web (PWA)</h3>
+      <ul class="elenco">
+        <li><b>Windows, macOS, Linux</b>: apri questa pagina in Chrome o Edge e usa «Installa».</li>
+        <li><b>Android</b>: menu di Chrome → «Aggiungi a schermata Home».</li>
+        <li><b>iPhone e iPad</b>: Safari → Condividi → «Aggiungi alla schermata Home».</li>
+        <li>Una volta installata si apre a finestra intera e funziona anche offline.</li>
+      </ul>
+    </div>
+  </div>
+</section>
 
-<div class="card">
-<h3>Registro</h3>
-<div class="log" id="log"></div>
-</div>
+<section class="blocco">
+  <h2>I comandi, in fila</h2>
+  <div class="terminale" tabindex="0" role="region" aria-label="Comandi principali">
+<span class="p">$</span> portatile --login                          <span class="c"># credenziali del computer</span>
+<span class="p">$</span> portatile --prepara --unita D:             <span class="c"># clone + GitHub offline</span>
+<span class="p">$</span> portatile --apri --unita D:                <span class="c"># apre il sito dal disco</span>
+<span class="p">$</span> portatile --aggiorna --applica --unita D:  <span class="c"># porta le novità</span>
+<span class="p">$</span> portatile --verifica --unita D:            <span class="c"># impronte e integrità</span>
+<span class="p">$</span> portatile --cronologia --unita D:          <span class="c"># commit ed etichette</span>
+<span class="p">$</span> portatile --github-offline --unita D:      <span class="c"># clona dal disco</span>
+<span class="p">$</span> portatile --gui                            <span class="c"># dieci pulsanti</span>
+  </div>
+  <p class="nota">Con <code>--libretto</code> il programma scrive il libretto di istruzioni in PDF,
+    impaginato da sé; <code>--stampa</code> lo manda alla stampante.</p>
+</section>
+
+<section class="blocco licenza">
+  <h2>Licenze e trasparenza</h2>
+  <p>Il codice di Portatile è <b>MIT</b>: si può leggere, usare, modificare e ridistribuire.
+    I contenuti del sito restano <b>CC BY-NC-SA 4.0</b>. Il programma non ha telemetria, non
+    chiama servizi terzi e non conserva credenziali: legge e scrive solo nella cartella scelta.</p>
+  <p class="collegamenti">
+    <a href="https://github.com/danilodauria/portatile">Codice su GitHub</a>
+    <a href="https://github.com/danilodauria/portatile/blob/main/LICENSE">Licenza MIT</a>
+    <a href="https://github.com/danilodauria/portatile/blob/main/LICENZA-CONTENUTI.md">Contenuti</a>
+    <a href="libretto-portatile.html">Libretto</a>
+    <a href="https://danilodauria.github.io/">Tutti i progetti</a>
+  </p>
+</section>
 </main>
+
+<footer>
+  <p>Portatile 1.2.0 · Danilo D'Auria · <a href="https://danilodauria.github.io/">danilodauria.github.io</a></p>
+</footer>
 
 <script src="fflate.min.js"></script>
 <script src="app.js"></script>
 <script>
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js?v=3').catch(console.error);
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('Service worker non registrato:', e); });
+  });
 }
 </script>
 </body>
