@@ -19,9 +19,9 @@
     <p class="sotto">Il tuo GitHub a casa: un clone completo su Hdd, Ssd o pendrive che si apre
       anche senza Internet, si aggiorna da GitHub e si porta in tasca.</p>
     <div class="downloads">
-      <a class="btn" href="https://github.com/danilodauria/portatile/releases/download/v1.2.0/portatile-v1.2.0-windows.exe" rel="noopener">Windows · .exe</a>
-      <a class="btn" href="https://github.com/danilodauria/portatile/releases/download/v1.2.0/portatile-v1.2.0-linux.deb" rel="noopener">Linux · .deb</a>
-      <a class="btn" href="https://github.com/danilodauria/portatile/releases/download/v1.2.0/portatile-v1.2.0-macos.dmg" rel="noopener">macOS · .dmg</a>
+      <a class="btn" href="https://github.com/danilodauria/portatile/releases/download/v1.2.0/portatile-v1.2.0-windows.exe" target="_blank" rel="noopener">Windows · .exe</a>
+      <a class="btn" href="https://github.com/danilodauria/portatile/releases/download/v1.2.0/portatile-v1.2.0-linux.deb" target="_blank" rel="noopener">Linux · .deb</a>
+      <a class="btn" href="https://github.com/danilodauria/portatile/releases/download/v1.2.0/portatile-v1.2.0-macos.dmg" target="_blank" rel="noopener">macOS · .dmg</a>
       <a class="btn secondario" href="#pwa">Usa la PWA qui</a>
     </div>
     <p class="nota">Gratuito · codice MIT · contenuti CC BY-NC-SA 4.0 · nessun account, nessun tracciamento</p>
@@ -121,17 +121,17 @@
     I contenuti del sito restano <b>CC BY-NC-SA 4.0</b>. Il programma non ha telemetria, non
     chiama servizi terzi e non conserva credenziali: legge e scrive solo nella cartella scelta.</p>
   <p class="collegamenti">
-    <a href="https://github.com/danilodauria/portatile">Codice su GitHub</a>
-    <a href="https://github.com/danilodauria/portatile/blob/main/LICENSE">Licenza MIT</a>
-    <a href="https://github.com/danilodauria/portatile/blob/main/LICENZA-CONTENUTI.md">Contenuti</a>
+    <a href="https://github.com/danilodauria/portatile" target="_blank" rel="noopener">Codice su GitHub</a>
+    <a href="https://github.com/danilodauria/portatile/blob/main/LICENSE" target="_blank" rel="noopener">Licenza MIT</a>
+    <a href="https://github.com/danilodauria/portatile/blob/main/LICENZA-CONTENUTI.md" target="_blank" rel="noopener">Contenuti</a>
     <a href="libretto-portatile.html">Libretto</a>
-    <a href="https://danilodauria.github.io/">Tutti i progetti</a>
+    <a href="https://danilodauria.github.io/" target="_blank" rel="noopener">Tutti i progetti</a>
   </p>
 </section>
 </main>
 
 <footer>
-  <p>Portatile 1.2.0 · Danilo D'Auria · <a href="https://danilodauria.github.io/">danilodauria.github.io</a></p>
+  <p>Portatile 1.2.0 · Danilo D'Auria · <a href="https://danilodauria.github.io/" target="_blank" rel="noopener">danilodauria.github.io</a></p>
 </footer>
 
 <script src="fflate.min.js"></script>
@@ -143,5 +143,9 @@ if ('serviceWorker' in navigator) {
   });
 }
 </script>
+
+<!-- Pulsante fisso per tornare al sito, sempre a portata di mano (PWA installata non ha barra del browser) -->
+<a href="https://danilodauria.github.io/" target="_self" aria-label="Torna al sito" style="position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));z-index:2147483647;background:#f2b33d;color:#14232e;font-weight:700;font-size:.9rem;padding:8px 14px;border-radius:99px;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.3);font-family:system-ui,sans-serif;min-height:36px;display:inline-flex;align-items:center;touch-action:manipulation;">← Sito</a>
+
 </body>
 </html>

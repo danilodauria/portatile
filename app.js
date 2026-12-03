@@ -143,7 +143,9 @@ function libretto() {
     'programma: <code>portatile --prepara --unita D:</code> crea <code>backup-sito/sito.git</code>, ' +
     'un repository da clonare senza Internet.</p>' +
     '<h2>Licenze</h2><p>Programma: MIT. Contenuti del sito: CC BY-NC-SA 4.0. ' +
-    'Autore: Danilo D\'Auria.</p></body></html>';
+    'Autore: Danilo D\'Auria.</p>' +
+    '<a href="index.html" aria-label="Torna a Portatile" style="position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:calc(8px + env(safe-area-inset-left,0px));z-index:2147483647;background:#f2b33d;color:#14232e;font-weight:700;font-size:.9rem;padding:8px 14px;border-radius:99px;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.3);font-family:system-ui,sans-serif;min-height:36px;display:inline-flex;align-items:center;touch-action:manipulation;">&#8592; Portatile</a>' +
+    '</body></html>';
   return new TextEncoder().encode(html);
 }
 
