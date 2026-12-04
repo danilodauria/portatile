@@ -1,7 +1,7 @@
 #!/bin/sh
 # Costruisce il pacchetto Debian di Portatile. Autore: Danilo D'Auria - licenza MIT.
 set -eu
-TAG="${TAG:-${GITHUB_REF_NAME:-v1.2.0}}"
+TAG="${TAG:-${GITHUB_REF_NAME:-v1.2.1}}"
 VER="${TAG#v}"
 PKG="portatile_${VER}_all"
 rm -rf "$PKG" portatile-*-linux.deb

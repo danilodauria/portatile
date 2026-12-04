@@ -1,4 +1,4 @@
-# Portatile 1.2.0
+# Portatile 1.2.1
 
 Il tuo GitHub a casa: un clone di Git del sito su un supporto esterno (Hdd, Ssd o pendrive) che
 si apre anche senza Internet, si aggiorna da GitHub, si copia su altri dischi e resta consultabile
@@ -16,7 +16,7 @@ per anni. Programma in Python, **solo libreria standard**, nessuna dipendenza.
 | `index.html` | la pagina PWA (installabile) con le istruzioni e la copia del sito nel browser |
 | `app.js` | la PWA: scrive **solo** dentro una sottocartella `Portatile`, con conferma e impronte |
 | `styles.css` | l'aspetto della pagina |
-| `sw.js` | service worker: la pagina si apre anche senza rete (`portatile-v4`) |
+| `sw.js` | service worker: la pagina si apre anche senza rete (`portatile-v5`) |
 | `manifest.webmanifest`, `icon.svg`, `icon-192.png`, `icon-512.png`, `icon.ico` | installazione come app su Windows, macOS, Linux, Android, iOS |
 | `libretto-portatile.html` | il libretto da leggere a schermo (quello in PDF lo scrive il programma) |
 | `fflate.min.js` | unzip nel browser, per la PWA (licenza MIT, incluso) |
@@ -25,7 +25,7 @@ per anni. Programma in Python, **solo libreria standard**, nessuna dipendenza.
 | `.github/workflows/build-release.yml` | compila .exe, .deb e .dmg a ogni etichetta `v*` e pubblica la release |
 | `LICENSE` | licenza MIT del codice |
 | `LICENZA-CONTENUTI.md` | licenza CC BY-NC-SA 4.0 dei contenuti |
-| `VERSION` | numero di versione (1.2.0) |
+| `VERSION` | numero di versione (1.2.1) |
 
 ## Uso rapido
 
@@ -67,8 +67,8 @@ sola; `--logout` le toglie. La parola non compare mai a schermo.
 
 ## Installazione
 
-- **Windows 10/11**: `portatile-v1.2.0-windows.exe` (nessun Python richiesto).
-- **Debian/Ubuntu/Mint**: `sudo apt install ./portatile-v1.2.0-linux.deb`, poi `portatile --gui`.
+- **Windows 10/11**: `portatile-v1.2.1-windows.exe` (nessun Python richiesto).
+- **Debian/Ubuntu/Mint**: `sudo apt install ./portatile-v1.2.1-linux.deb`, poi `portatile --gui`.
 - **macOS**: apri il `.dmg` e trascina Portatile in Applicazioni.
 - **Da sorgente**: `python3 portatile.py --aiuto`, su qualsiasi sistema.
 

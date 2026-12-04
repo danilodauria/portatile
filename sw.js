@@ -1,4 +1,4 @@
-/* Portatile 1.2.0 — service worker.
+/* Portatile 1.2.1 — service worker.
    La pagina e i suoi file si aprono anche senza rete; le chiamate a GitHub non si toccano. */
 const CACHE = 'portatile-v5';
 const CASA = [

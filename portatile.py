@@ -62,7 +62,7 @@ import time
 import traceback
 import webbrowser
 
-VERSIONE = "1.2.0"
+VERSIONE = "1.2.1"
 
 QUI = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(QUI)

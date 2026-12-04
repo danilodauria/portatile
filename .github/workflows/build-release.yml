@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Etichetta da pubblicare (es. v1.2.0)'
+        description: 'Etichetta da pubblicare (es. v1.2.1)'
         required: false
         default: ''
 

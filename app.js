@@ -1,4 +1,4 @@
-/* Portatile 1.2.0 — la PWA scrive solo dentro una sottocartella «Portatile».
+/* Portatile 1.2.1 — la PWA scrive solo dentro una sottocartella «Portatile».
    Autore: Danilo D'Auria · licenza MIT. */
 const $ = (id) => document.getElementById(id);
 const SOTTO_CARTELLA = 'Portatile';

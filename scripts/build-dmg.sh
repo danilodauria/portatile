@@ -1,7 +1,7 @@
 #!/bin/sh
 # Costruisce Portatile.app e il .dmg. Autore: Danilo D'Auria - licenza MIT.
 set -eu
-TAG="${TAG:-${GITHUB_REF_NAME:-v1.2.0}}"
+TAG="${TAG:-${GITHUB_REF_NAME:-v1.2.1}}"
 VER="${TAG#v}"
 APP="Portatile.app"
 STAGE="portatile-${TAG}-macos"
