@@ -32,7 +32,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip pyinstaller
           pyinstaller --onefile --name portatile --icon icon.ico portatile.py
-          dist\portatile.exe --versione
+          dist\\portatile.exe --versione
       - name: Rinomina
         shell: bash
         run: mv dist/portatile.exe "dist/portatile-${TAG}-windows.exe"
@@ -53,7 +53,7 @@ jobs:
       - name: Controlla il pacchetto
         run: |
           dpkg-deb --info portatile-*-linux.deb
-          dpkg-deb --contents portatile-*-linux.deb | grep -E 'portatile$|\.desktop$|\.png$'
+          dpkg-deb --contents portatile-*-linux.deb | grep -E 'portatile$|\\.desktop$|\\.png$'
       - uses: actions/upload-artifact@v4
         with:
           name: linux-deb
@@ -61,7 +61,7 @@ jobs:
 
   macos:
     name: macOS (.dmg)
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
       - name: Prova che il programma parta
