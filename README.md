@@ -1,4 +1,4 @@
-# Portatile 1.3.0
+# Portatile 1.3.1
 
 Il tuo GitHub a casa: un clone di Git del sito su un supporto esterno (Hdd, Ssd o pendrive) che
 si apre anche senza Internet, si aggiorna da GitHub, si copia su altri dischi e resta consultabile
@@ -26,7 +26,8 @@ per anni. Programma in Python, **solo libreria standard**, nessuna dipendenza.
 | `.github/workflows/build-release.yml` | compila .exe, .deb e .dmg a ogni etichetta `v*` e pubblica la release |
 | `LICENSE` | licenza MIT del codice |
 | `LICENZA-CONTENUTI.md` | licenza CC BY-NC-SA 4.0 dei contenuti |
-| `VERSION` | numero di versione (1.3.0) |
+| `VERSION` | numero di versione (1.3.1) |
+| `prove/test_guida.py` | prove automatiche della procedura guidata, senza rete |
 
 ## Uso rapido
 
@@ -90,8 +91,8 @@ sola; `--logout` le toglie. La parola non compare mai a schermo.
 
 ## Installazione
 
-- **Windows 10/11**: `portatile-v1.3.0-windows.exe` (nessun Python richiesto).
-- **Debian/Ubuntu/Mint**: `sudo apt install ./portatile-v1.3.0-linux.deb`, poi `portatile --guida`
+- **Windows 10/11**: `portatile-v1.3.1-windows.exe` (nessun Python richiesto).
+- **Debian/Ubuntu/Mint**: `sudo apt install ./portatile-v1.3.1-linux.deb`, poi `portatile --guida`
   oppure `portatile --gui`.
 - **macOS**: apri il `.dmg` e trascina Portatile in Applicazioni.
 - **Da sorgente**: `python3 portatile.py --aiuto`, su qualsiasi sistema.
@@ -102,8 +103,9 @@ da Safari «Aggiungi alla schermata Home» (iPhone e iPad).
 ## Verifiche
 
 ```bash
-python3 -m py_compile portatile.py
+python3 -m py_compile portatile.py guida.py
 python3 portatile.py --versione
+python3 prove/test_guida.py                       # prove della guida (serve Tkinter; display o xvfb-run)
 python3 portatile.py --stato --unita D:
 ```
 

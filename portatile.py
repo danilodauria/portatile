@@ -66,7 +66,7 @@ import time
 import traceback
 import webbrowser
 
-VERSIONE = "1.3.0"
+VERSIONE = "1.3.1"
 
 QUI = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(QUI)
@@ -84,6 +84,8 @@ TENERE_ARCHIVI = 3
 CARTELLA_SPECCHIO = "backup-sito"
 SPECCHIO = "sito.git"
 TENERE_PACCHETTI = 3
+SPAZIO_MINIMO = 300 * 1024 * 1024
+SPAZIO_AGGIORNAMENTO = 120 * 1024 * 1024
 
 
 # ---------------------------------------------------------------- utilita' di base
@@ -158,6 +160,11 @@ def comando_esterno(comando):
 def cartella_lavoro(unita):
     """Dove sta il clone portatile, dentro l'unità."""
     return os.path.join(normalizza(unita), NOME_SITO)
+
+
+def spazio_necessario(radice):
+    """Spazio libero che serve: copia nuova oppure aggiornamento di una copia esistente."""
+    return SPAZIO_AGGIORNAMENTO if os.path.isdir(cartella_lavoro(radice)) else SPAZIO_MINIMO
 
 
 def controlla_unita(unita):
@@ -283,7 +290,7 @@ def verifica(unita):
     if not (os.path.isfile(motore)
             or os.path.isfile(os.path.join(radice, "strumenti", "portatile.exe"))):
         problemi.append("Motore mancante: strumenti/portatile.py")
-    elif os.path.isfile(motore) and not os.path.isfile(os.path.join(radice, "strumenti", "guida.py")):
+    elif not os.path.isfile(os.path.join(radice, "strumenti", "guida.py")):
         problemi.append("Modulo mancante: strumenti/guida.py")
     if problemi:
         print("")
@@ -804,6 +811,12 @@ def crea_archivio(clone, radice):
 def prepara(unita, con_specchio=True):
     radice = controlla_unita(unita)
     if not radice:
+        return 1
+    libero = shutil.disk_usage(radice).free
+    necessario = spazio_necessario(radice)
+    if libero < necessario:
+        print("Spazio insufficiente su %s: %.0f MB liberi, servono almeno %.0f MB."
+              % (radice, libero / 1048576.0, necessario / 1048576.0))
         return 1
     clone = cartella_lavoro(radice)
     if os.path.isdir(os.path.join(clone, ".git")):
@@ -1523,14 +1536,17 @@ def copia(unita, destinazione):
     if os.path.abspath(arrivo) == os.path.abspath(radice):
         print("Origine e destinazione sono lo stesso disco.")
         return 1
-    for nome in (NOME_SITO, NOME_ARCHIVI):
+    for nome in (NOME_SITO, NOME_ARCHIVI, CARTELLA_SPECCHIO, "strumenti"):
         origine = os.path.join(radice, nome)
         if not os.path.isdir(origine):
-            print("Manca %s: prepara prima il disco di origine." % origine)
-            return 1
+            if nome in (NOME_SITO, NOME_ARCHIVI):
+                print("Manca %s: prepara prima il disco di origine." % origine)
+                return 1
+            continue
         print("Copio %s verso %s..." % (nome, arrivo))
         shutil.copytree(origine, os.path.join(arrivo, nome), dirs_exist_ok=True)
-    for nome in ("AVVIA-Windows.cmd", "avvia-mac.command", "avvia-linux.sh", NOME_LIBRETTO):
+    for nome in ("AVVIA-Windows.cmd", "avvia-mac.command", "avvia-linux.sh", NOME_LIBRETTO,
+                 "libretto-portatile.html"):
         origine = os.path.join(radice, nome)
         if os.path.isfile(origine):
             shutil.copy2(origine, os.path.join(arrivo, nome))
@@ -1555,11 +1571,20 @@ def installa(unita, ora):
     os.makedirs(dove, exist_ok=True)
     lanciatore = os.path.join(dove, "aggiorna.cmd")
     registro = os.path.join(dove, "registro.txt")
+    strumenti = os.path.join(unita, "strumenti")
+    if os.path.isfile(os.path.join(strumenti, "portatile.exe")):
+        ordine = '"%s" --sincronizza --unita "%s" --silenzioso' % (
+            os.path.join(strumenti, "portatile.exe"), unita)
+    else:
+        motore = os.path.join(strumenti, "portatile.py")
+        if not os.path.isfile(motore):
+            motore = SCRIPT
+        ordine = '"%s" "%s" --sincronizza --unita "%s" --silenzioso' % (
+            sys.executable, motore, unita)
     with open(lanciatore, "w", encoding="utf-8", newline="") as file:
         file.write("@echo off\r\n")
         file.write('echo ==== %%DATE%% %%TIME%% ==== >> "%s"\r\n' % registro)
-        file.write('"%s" "%s" --sincronizza --unita "%s" --silenzioso >> "%s" 2>&1\r\n'
-                   % (sys.executable, SCRIPT, unita, registro))
+        file.write('%s >> "%s" 2>&1\r\n' % (ordine, registro))
     uscita, testo = comando_esterno(["schtasks", "/Create", "/SC", "DAILY", "/ST", ora,
                                      "/TN", COMPITO, "/TR", '"%s"' % lanciatore, "/F"])
     print(testo.strip())

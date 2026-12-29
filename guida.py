@@ -6,6 +6,7 @@ standard: tkinter per la finestra (se c'è) e il terminale come alternativa.
 
 Autore: Danilo D'Auria - licenza MIT.
 """
+import contextlib
 import io
 import json
 import os
@@ -235,15 +236,10 @@ def contenuto_copia():
 
 def wizard_gui(unita="", parent=None):
     """Procedura guidata a finestre: controlli, dispositivi, conferma, esecuzione, fine."""
+    principale = parent is None
     try:
         import tkinter as tk
         from tkinter import filedialog
-    except Exception as errore:
-        print("La finestra grafica non è disponibile (%s)." % errore)
-        print("Uso la procedura guidata a schermo (terminale).")
-        return guida_terminale(unita)
-    principale = parent is None
-    try:
         finestra = tk.Tk() if principale else tk.Toplevel(parent)
     except Exception as errore:
         print("La finestra grafica non è disponibile (%s)." % errore)
@@ -253,8 +249,7 @@ def wizard_gui(unita="", parent=None):
     finestra.geometry("820x660")
     finestra.configure(bg="#fbf6ee")
     stato = {"pagina": 0, "destinazione": P.normalizza(unita) if unita else "",
-             "dispositivi": [], "controlli": [], "lavoro": None, "log": "",
-             "esito": None, "scelto": None, "conferma": None}
+             "dispositivi": [], "lavoro": None, "log": "", "esito": None}
 
     testa = tk.Frame(finestra, bg="#14232e", padx=16, pady=12)
     testa.pack(fill="x")
@@ -271,7 +266,7 @@ def wizard_gui(unita="", parent=None):
     naviga.pack(fill="x")
     btn_indietro = tk.Button(naviga, text="‹ Indietro", width=14)
     btn_indietro.pack(side="left")
-    btn_chiudi = tk.Button(naviga, text="Chiudi", width=12, command=lambda: finestra.destroy())
+    btn_chiudi = tk.Button(naviga, text="Chiudi", width=12, command=finestra.destroy)
     btn_chiudi.pack(side="right")
     btn_avanti = tk.Button(naviga, text="Avanti ›", width=16)
     btn_avanti.pack(side="right", padx=6)
@@ -291,12 +286,11 @@ def wizard_gui(unita="", parent=None):
         passo.configure(text=titoli[pagina])
         btn_indietro.configure(state="normal" if pagina in (1, 2) else "disabled")
         btn_avanti.configure(state="normal")
-        btn_chiudi.configure(text="Chiudi" if pagina != 4 else "Esci")
         if pagina == 0:
-            stato["controlli"] = controlli_ambiente()
+            controlli = controlli_ambiente()
             tk.Label(corpo, text="Prima di cominciare controllo gli strumenti necessari.",
                      bg="#fbf6ee", anchor="w").pack(fill="x", pady=(0, 8))
-            for nome, ok, dettaglio in stato["controlli"]:
+            for nome, ok, dettaglio in controlli:
                 tk.Label(corpo, text="%s  %s — %s" % ("[OK]" if ok else "[!!]", nome, dettaglio),
                          bg="#fbf6ee", fg="#2a7043" if ok else "#b42318",
                          anchor="w", font=("Segoe UI", 10, "bold")).pack(fill="x", pady=2)
@@ -304,7 +298,7 @@ def wizard_gui(unita="", parent=None):
                                  "La rete serve adesso; dopo, la copia si apre anche senza Internet.",
                      bg="#fbf6ee", fg="#4f5c68", justify="left", wraplength=740,
                      anchor="w").pack(fill="x", pady=(8, 0))
-            if not any(nome == "Git" and ok for nome, ok, _ in stato["controlli"]):
+            if not all(ok for _, ok, _ in controlli):
                 btn_avanti.configure(state="disabled")
         elif pagina == 1:
             stato["dispositivi"] = dispositivi_connessi(stato["destinazione"])
@@ -313,7 +307,6 @@ def wizard_gui(unita="", parent=None):
                      bg="#fbf6ee", anchor="w").pack(fill="x", pady=(0, 6))
             elenco = tk.Listbox(corpo, height=9, font=("Consolas", 9), activestyle="dotbox")
             elenco.pack(fill="x")
-            stato["elenco"] = elenco
             for indice, voce in enumerate(stato["dispositivi"]):
                 elenco.insert("end", "%d) [%s] %s — %s  (libero %s su %s)%s" % (
                     indice + 1, "esterno" if voce["tipo"] == "esterno" else "interno",
@@ -334,7 +327,6 @@ def wizard_gui(unita="", parent=None):
                                     font=("Segoe UI", 10, "bold"), anchor="w",
                                     wraplength=740, justify="left")
             scelta_label.pack(fill="x")
-            stato["scelta_label"] = scelta_label
 
             def aggiorna_scelta(*_):
                 scelta = elenco.curselection()
@@ -350,16 +342,11 @@ def wizard_gui(unita="", parent=None):
                 if not cartella:
                     return
                 stato["destinazione"] = P.normalizza(cartella)
-                trovata = -1
+                elenco.selection_clear(0, "end")
                 for indice, voce in enumerate(stato["dispositivi"]):
                     if os.path.abspath(voce["percorso"]) == os.path.abspath(stato["destinazione"]):
-                        trovata = indice
-                if trovata >= 0:
-                    elenco.selection_clear(0, "end")
-                    elenco.selection_set(trovata)
-                    elenco.see(trovata)
-                else:
-                    elenco.selection_clear(0, "end")
+                        elenco.selection_set(indice)
+                        elenco.see(indice)
                 aggiorna_scelta()
 
             elenco.bind("<<ListboxSelect>>", aggiorna_scelta)
@@ -372,10 +359,20 @@ def wizard_gui(unita="", parent=None):
                      justify="left").pack(fill="x", pady=(0, 4))
             totale, libero = _spazio(destinazione)
             esiste = os.path.isdir(destinazione)
-            pronto = esiste and P.unita_pronta(destinazione)
+            scrivibile = esiste and P.unita_pronta(destinazione)
+            necessario = P.spazio_necessario(destinazione) if esiste else 0
+            if not esiste:
+                problema = "NON disponibile: la cartella non esiste"
+            elif not scrivibile:
+                problema = "NON disponibile o in sola lettura"
+            elif libero < necessario:
+                problema = "spazio insufficiente: servono almeno %s" % _testo_spazio(necessario)
+            else:
+                problema = ""
+            pronto = not problema
             tk.Label(corpo, text="Spazio: %s liberi su %s · %s" % (
                 _testo_spazio(libero), _testo_spazio(totale),
-                "scrivibile" if pronto else "NON disponibile o in sola lettura"),
+                "scrivibile" if pronto else problema),
                 bg="#fbf6ee", fg="#2a7043" if pronto else "#b42318", anchor="w").pack(fill="x")
             tk.Label(corpo, text="Cosa viene copiato (tutto, senza escludere nulla):",
                      bg="#fbf6ee", anchor="w").pack(fill="x", pady=(12, 4))
@@ -388,7 +385,6 @@ def wizard_gui(unita="", parent=None):
                          bg="#fbf6ee", fg="#96330a", anchor="w", wraplength=740,
                          justify="left").pack(fill="x", pady=(10, 0))
             stampa = tk.BooleanVar(value=False)
-            stato["conferma_var"] = stampa
             tk.Checkbutton(corpo, variable=stampa, bg="#fbf6ee", anchor="w",
                            text="Confermo: prepara la copia completa nella destinazione scelta.",
                            command=lambda: btn_avanti.configure(
@@ -401,7 +397,7 @@ def wizard_gui(unita="", parent=None):
             registro.pack(fill="both", expand=True)
             stato["log"] = ""
             btn_indietro.configure(state="disabled")
-            btn_avanti.configure(state="disabled", text="Avanti ›")
+            btn_avanti.configure(state="disabled")
             avvia_lavoro()
         elif pagina == 4:
             esito = stato["esito"] or {}
@@ -415,53 +411,77 @@ def wizard_gui(unita="", parent=None):
                                  "(oppure doppio clic su AVVIA-Windows.cmd su Windows, "
                                  "sh avvia-linux.sh su Debian/Ubuntu)." % stato["destinazione"],
                      bg="#fbf6ee", anchor="w", justify="left", wraplength=740).pack(fill="x")
-            tk.Button(corpo, text="Apri il sito adesso", bg="#b8400c", fg="#ffffff",
-                      font=("Segoe UI", 11, "bold"), padx=14, pady=8,
-                      command=apri_sito).pack(anchor="w", pady=16)
+            if riuscita:
+                tk.Button(corpo, text="Apri il sito adesso", bg="#b8400c", fg="#ffffff",
+                          font=("Segoe UI", 11, "bold"), padx=14, pady=8,
+                          command=apri_sito).pack(anchor="w", pady=16)
+            else:
+                tk.Button(corpo, text="Riprova", padx=14, pady=8,
+                          command=riprova).pack(anchor="w", pady=16)
             btn_indietro.configure(state="disabled")
-            btn_avanti.configure(state="disabled", text="Avanti ›")
+            btn_avanti.configure(state="disabled")
 
     def apri_sito():
         destinazione = stato["destinazione"]
         threading.Thread(target=lambda: P.apri(destinazione, aprire_browser=True),
                          daemon=True).start()
 
+    def riprova():
+        stato["esito"] = None
+        stato["pagina"] = 3
+        mostra()
+
     def avvia_lavoro():
         destinazione = stato["destinazione"]
-        if stato["lavoro"] and stato["lavoro"].is_alive():
-            return
         buffer = io.StringIO()
+        blocco = threading.Lock()
+
+        class Scrittore:
+            """Raccoglie in modo sicuro le righe stampate dal lavoro in corso."""
+            def write(self, testo):
+                with blocco:
+                    return buffer.write(testo)
+
+            def flush(self):
+                pass
+
+        def testo_nuovo():
+            with blocco:
+                tutto = buffer.getvalue()
+            if len(tutto) > len(stato["log"]):
+                pezzo = tutto[len(stato["log"]):]
+                stato["log"] = tutto
+                return pezzo
+            return ""
 
         def lavoro():
             esito = {"copia": 1, "verifica": 1}
+            scrittore = Scrittore()
             try:
-                esito["copia"] = P.prepara(destinazione, con_specchio=True)
-                buffer.write("\n=== Verifica finale ===\n")
-                esito["verifica"] = P.verifica(destinazione)
+                with contextlib.redirect_stdout(scrittore), contextlib.redirect_stderr(scrittore):
+                    esito["copia"] = P.prepara(destinazione, con_specchio=True)
+                    scrittore.write("\n=== Verifica finale ===\n")
+                    esito["verifica"] = P.verifica(destinazione)
             except Exception:
-                buffer.write("Errore: " + traceback.format_exc(limit=2) + "\n")
+                scrittore.write("Errore: " + traceback.format_exc(limit=2) + "\n")
             stato["esito"] = esito
 
         stato["lavoro"] = threading.Thread(target=lavoro, daemon=True)
         stato["lavoro"].start()
 
-        def leggi():
+        def scrivi_nuovo():
             if registro is not None and registro.winfo_exists():
-                nuovo = buffer.getvalue()
-                if len(nuovo) > len(stato["log"]):
-                    registro.insert("end", nuovo[len(stato["log"]):])
+                pezzo = testo_nuovo()
+                if pezzo:
+                    registro.insert("end", pezzo)
                     registro.see("end")
-                    stato["log"] = nuovo
-            lavoro_thread = stato["lavoro"]
-            if lavoro_thread and lavoro_thread.is_alive():
+
+        def leggi():
+            scrivi_nuovo()
+            if stato["lavoro"].is_alive():
                 finestra.after(200, leggi)
             else:
-                if registro is not None and registro.winfo_exists():
-                    nuovo = buffer.getvalue()
-                    if len(nuovo) > len(stato["log"]):
-                        registro.insert("end", nuovo[len(stato["log"]):])
-                        registro.see("end")
-                        stato["log"] = nuovo
+                scrivi_nuovo()
                 btn_avanti.configure(state="normal")
 
         finestra.after(250, leggi)
@@ -472,15 +492,9 @@ def wizard_gui(unita="", parent=None):
             mostra()
 
     def avanti():
-        pagina = stato["pagina"]
-        if pagina == 3:
-            if stato["esito"] is not None:
-                stato["pagina"] = 4
-                mostra()
+        if stato["pagina"] == 3 and stato["esito"] is None:
             return
-        if pagina == 2 and not (stato.get("conferma_var") and stato["conferma_var"].get()):
-            return
-        if pagina < 4:
+        if stato["pagina"] < 4:
             stato["pagina"] += 1
             mostra()
 
@@ -490,6 +504,16 @@ def wizard_gui(unita="", parent=None):
     if principale:
         finestra.mainloop()
     return 0
+
+
+def _chiedi(testo, minuscolo=False):
+    """Legge una risposta dal terminale; None se l'utente interrompe o chiude l'input."""
+    try:
+        risposta = input(testo).strip()
+    except (EOFError, KeyboardInterrupt):
+        print("")
+        return None
+    return risposta.lower() if minuscolo else risposta
 
 
 def guida_terminale(unita=""):
@@ -521,20 +545,16 @@ def guida_terminale(unita=""):
         print("  c) scegli una cartella a mano     r) aggiorna l'elenco     q) esci")
         if destinazione:
             print("  Invio = usa la destinazione già indicata: %s" % destinazione)
-        try:
-            risposta = input("  Scelta: ").strip().lower()
-        except (EOFError, KeyboardInterrupt):
-            print("")
+        risposta = _chiedi("  Scelta: ", minuscolo=True)
+        if risposta is None:
             return 1
         if risposta == "q":
             return 1
         if risposta == "r":
             continue
         if risposta == "c":
-            try:
-                scelta = input("  Cartella o unità (es. /media/utente/PENNA o D:\\ ): ").strip()
-            except (EOFError, KeyboardInterrupt):
-                print("")
+            scelta = _chiedi("  Cartella o unità (es. /media/utente/PENNA o D:\\ ): ")
+            if scelta is None:
                 return 1
             if scelta:
                 destinazione = P.normalizza(scelta)
@@ -552,6 +572,12 @@ def guida_terminale(unita=""):
         return 1
 
     totale, libero = _spazio(destinazione)
+    necessario = P.spazio_necessario(destinazione)
+    if libero < necessario:
+        print("")
+        print("Spazio insufficiente: %.0f MB liberi, servono almeno %.0f MB."
+              % (libero / 1048576.0, necessario / 1048576.0))
+        return 1
     print("")
     print("Passo 3 di 5 — Conferma della copia completa")
     print("  Destinazione: %s" % destinazione)
@@ -561,10 +587,8 @@ def guida_terminale(unita=""):
         print("    • " + voce)
     if os.path.isdir(P.cartella_lavoro(destinazione)):
         print("  Nota: c'è già una copia qui; clone e GitHub offline vengono aggiornati.")
-    try:
-        conferma = input("  Confermi? [s/N] ").strip().lower()
-    except (EOFError, KeyboardInterrupt):
-        print("")
+    conferma = _chiedi("  Confermi? [s/N] ", minuscolo=True)
+    if conferma is None:
         return 1
     if conferma not in ("s", "si", "sì", "y", "yes"):
         print("  Annullato: non ho copiato niente.")
@@ -584,10 +608,7 @@ def guida_terminale(unita=""):
     else:
         print("  La copia non è completa: guarda le righe qui sopra.")
         return 1
-    try:
-        aprire = input("  Aprire il sito adesso dal disco? [S/n] ").strip().lower()
-    except (EOFError, KeyboardInterrupt):
-        aprire = "n"
+    aprire = _chiedi("  Aprire il sito adesso dal disco? [S/n] ", minuscolo=True) or "n"
     if aprire in ("", "s", "si", "sì", "y", "yes"):
         P.apri(destinazione, aprire_browser=True)
     return 0
@@ -595,14 +616,8 @@ def guida_terminale(unita=""):
 
 def wizard(unita="", terminale=False):
     """Avvia la procedura guidata: finestra grafica se c'è, altrimenti a schermo."""
-    if not terminale:
-        try:
-            import tkinter  # noqa: F401
-            if (os.name != "nt" and sys.platform != "darwin"
-                    and not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY")):
-                raise RuntimeError("nessun display grafico")
-            return wizard_gui(unita)
-        except Exception as errore:
-            print("Finestra grafica non disponibile (%s): procedura a schermo." % errore)
-            print("")
+    grafico = (os.name == "nt" or sys.platform == "darwin"
+               or os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+    if not terminale and grafico:
+        return wizard_gui(unita)
     return guida_terminale(unita)
