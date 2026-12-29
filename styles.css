@@ -124,6 +124,9 @@ main { max-width: 1000px; margin: 0 auto; padding: 0 20px 40px; }
   box-shadow: var(--ombra);
 }
 .riga { display: flex; flex-wrap: wrap; gap: 8px; }
+.passi { margin: 0 0 16px; padding-left: 1.2rem; max-width: 46rem; }
+.passi li { margin-bottom: 8px; }
+.passi b { color: var(--notte); }
 .stato { font-weight: 600; margin: 12px 0 6px; }
 .conferma { display: flex; gap: 8px; align-items: flex-start; font-size: .9rem; color: var(--ink2); }
 .conferma input { margin-top: 4px; }

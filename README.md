@@ -1,4 +1,4 @@
-# Portatile 1.2.1
+# Portatile 1.3.0
 
 Il tuo GitHub a casa: un clone di Git del sito su un supporto esterno (Hdd, Ssd o pendrive) che
 si apre anche senza Internet, si aggiorna da GitHub, si copia su altri dischi e resta consultabile
@@ -13,10 +13,11 @@ per anni. Programma in Python, **solo libreria standard**, nessuna dipendenza.
 | File | A cosa serve |
 | --- | --- |
 | `portatile.py` | il programma intero: prepara, apre, aggiorna, verifica, ripara, cronologia, ripristino, GitHub offline, libretto PDF, credenziali, GUI |
+| `guida.py` | la procedura guidata: controlli, elenco dei dispositivi connessi, conferma, esecuzione, finestra grafica o terminale |
 | `index.html` | la pagina PWA (installabile) con le istruzioni e la copia del sito nel browser |
 | `app.js` | la PWA: scrive **solo** dentro una sottocartella `Portatile`, con conferma e impronte |
 | `styles.css` | l'aspetto della pagina |
-| `sw.js` | service worker: la pagina si apre anche senza rete (`portatile-v5`) |
+| `sw.js` | service worker: la pagina si apre anche senza rete (`portatile-v6`) |
 | `manifest.webmanifest`, `icon.svg`, `icon-192.png`, `icon-512.png`, `icon.ico` | installazione come app su Windows, macOS, Linux, Android, iOS |
 | `libretto-portatile.html` | il libretto da leggere a schermo (quello in PDF lo scrive il programma) |
 | `fflate.min.js` | unzip nel browser, per la PWA (licenza MIT, incluso) |
@@ -25,11 +26,12 @@ per anni. Programma in Python, **solo libreria standard**, nessuna dipendenza.
 | `.github/workflows/build-release.yml` | compila .exe, .deb e .dmg a ogni etichetta `v*` e pubblica la release |
 | `LICENSE` | licenza MIT del codice |
 | `LICENZA-CONTENUTI.md` | licenza CC BY-NC-SA 4.0 dei contenuti |
-| `VERSION` | numero di versione (1.2.1) |
+| `VERSION` | numero di versione (1.3.0) |
 
 ## Uso rapido
 
 ```bash
+python3 portatile.py --guida                       # procedura guidata passo per passo
 python3 portatile.py --login                       # credenziali Git del computer
 python3 portatile.py --prepara --unita D:          # clone + GitHub offline + libretto
 python3 portatile.py --apri --unita D:             # apre il sito dal disco
@@ -43,10 +45,31 @@ python3 portatile.py --gui
 `--aiuto` elenca tutto. Con `--unita` assente si usa `SITO_PORTATILE` o il disco da cui si lancia
 il programma.
 
+## Procedura guidata
+
+`portatile --guida` (o il primo pulsante della finestra `--gui`) accompagna in cinque passi:
+
+1. **Controlli**: Python, Git e rete verso GitHub.
+2. **Dove salvare**: elenco dei dispositivi collegati, esterni e interni, con tipo, percorso e
+   spazio libero; si può anche scegliere una cartella a mano. Con "Aggiorna elenco" si ripete il
+   rilevamento dopo aver collegato il disco.
+3. **Conferma**: riepilogo della copia completa, senza escludere nulla.
+4. **Preparazione, copia e verifica**: clone con la storia, GitHub offline, pacchetto `.bundle`,
+   archivio zip, motore incluso, lanciatori e libretto; poi `--verifica`.
+5. **Fine**: esito e pulsante «Apri il sito adesso».
+
+Se la finestra grafica non è disponibile (per esempio su un server o con Tkinter mancante) la
+stessa procedura compare a schermo nel terminale (`--guida --terminale` la forza).
+
+Il rilevamento dei dispositivi usa `lsblk` su Linux (ripiego su `/proc/mounts`), PowerShell su
+Windows e i volumi montati su macOS.
+
 ## Cosa finisce sul supporto esterno
 
 ```
 D:\
+├─ strumenti\portatile.py         il motore incluso: apre e aggiorna la copia, Windows e Linux
+├─ strumenti\guida.py             la procedura guidata, caricata dal motore
 ├─ danilodauria.github.io\        il clone di Git, con la storia
 ├─ backup-sito\sito.git\          il GitHub offline: rami, etichette, tutta la storia
 ├─ backup-sito\sito-AAAA-MM-GG.bundle   la storia in un file solo, verificato
@@ -67,8 +90,9 @@ sola; `--logout` le toglie. La parola non compare mai a schermo.
 
 ## Installazione
 
-- **Windows 10/11**: `portatile-v1.2.1-windows.exe` (nessun Python richiesto).
-- **Debian/Ubuntu/Mint**: `sudo apt install ./portatile-v1.2.1-linux.deb`, poi `portatile --gui`.
+- **Windows 10/11**: `portatile-v1.3.0-windows.exe` (nessun Python richiesto).
+- **Debian/Ubuntu/Mint**: `sudo apt install ./portatile-v1.3.0-linux.deb`, poi `portatile --guida`
+  oppure `portatile --gui`.
 - **macOS**: apri il `.dmg` e trascina Portatile in Applicazioni.
 - **Da sorgente**: `python3 portatile.py --aiuto`, su qualsiasi sistema.
 
