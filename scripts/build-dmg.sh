@@ -1,7 +1,7 @@
 #!/bin/sh
 # Costruisce Portatile.app e il .dmg. Autore: Danilo D'Auria - licenza MIT.
 set -eu
-TAG="${TAG:-${GITHUB_REF_NAME:-v1.2.1}}"
+TAG="${TAG:-${GITHUB_REF_NAME:-v1.3.0}}"
 VER="${TAG#v}"
 APP="Portatile.app"
 STAGE="portatile-${TAG}-macos"
@@ -10,6 +10,7 @@ rm -rf "$APP" "$STAGE" "${STAGE}.dmg"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 cp portatile.py "$APP/Contents/Resources/portatile.py"
+cp guida.py "$APP/Contents/Resources/guida.py"
 cp libretto-portatile.html "$APP/Contents/Resources/libretto-portatile.html"
 
 # icona .icns dall'immagine 512
