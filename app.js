@@ -1,9 +1,11 @@
-/* Portatile 1.2.1 — la PWA scrive solo dentro una sottocartella «Portatile».
+/* Portatile 1.3.0 — la PWA scrive solo dentro una sottocartella «Portatile».
    Autore: Danilo D'Auria · licenza MIT. */
 const $ = (id) => document.getElementById(id);
 const SOTTO_CARTELLA = 'Portatile';
 const REPO_ZIP = 'https://github.com/danilodauria/danilodauria.github.io/archive/refs/heads/main.zip';
 const REPO_API = 'https://api.github.com/repos/danilodauria/danilodauria.github.io/commits/main';
+const MOTORE = 'https://raw.githubusercontent.com/danilodauria/portatile/main/portatile.py';
+const GUIDA = 'https://raw.githubusercontent.com/danilodauria/portatile/main/guida.py';
 const LANCIATORI = ['AVVIA-Windows.cmd', 'avvia-mac.command', 'avvia-linux.sh'];
 
 let cartellaScelta = null;
@@ -133,7 +135,8 @@ function libretto() {
     'padding:.1rem .3rem;border-radius:3px}</style></head><body>' +
     '<h1>Portatile — libretto</h1>' +
     '<p>Questa copia è stata preparata dalla PWA Portatile. Contiene il sito di ' +
-    'danilodauria.github.io e i lanciatori per aprirlo dal disco.</p>' +
+    'danilodauria.github.io, il motore in strumenti/portatile.py e i lanciatori ' +
+    'per aprirlo dal disco su Windows e Linux.</p>' +
     '<h2>Aprire il sito</h2><p>Windows: doppio clic su <code>AVVIA-Windows.cmd</code>. ' +
     'macOS: <code>avvia-mac.command</code>. Linux: <code>sh avvia-linux.sh</code>. ' +
     'Senza Python si può aprire <code>index.html</code>: si perde solo la ricerca locale.</p>' +
@@ -167,6 +170,15 @@ async function prepara() {
     log('Svuotata solo la sottocartella «' + SOTTO_CARTELLA + '» (' + tolti + ' voci).');
     avanzamento(5, 'Scarico il sito...');
     const file = await scaricaSito();
+    try {
+      log('Scarico il motore aggiornato (apre il sito dal disco)...');
+      const risposta = await fetch(MOTORE);
+      if (risposta.ok) file['strumenti/portatile.py'] = new Uint8Array(await risposta.arrayBuffer());
+      const seconda = await fetch(GUIDA);
+      if (seconda.ok) file['strumenti/guida.py'] = new Uint8Array(await seconda.arrayBuffer());
+    } catch (e) {
+      log('Motore non scaricato: resta quello già incluso nel sito.');
+    }
     const nomi = Object.keys(file);
     log('File da scrivere: ' + nomi.length);
     let fatti = 0;
