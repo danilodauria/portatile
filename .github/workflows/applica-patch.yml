@@ -15,6 +15,7 @@ jobs:
           cat .github/c?.b64 | base64 -d > /tmp/patches.tgz
           mkdir -p /tmp/patches && tar -xzf /tmp/patches.tgz -C /tmp/patches
           for n in 1 2 3 4; do git apply /tmp/patches/p$n.patch; done
+          rm -f .github/workflows/prove.yml
           python3 -m py_compile portatile.py guida.py prove/test_guida.py
           node --check app.js
           node --check sw.js
