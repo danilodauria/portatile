@@ -1,0 +1,27 @@
+name: Applica patch portatile
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/portatile.patch'
+
+permissions:
+  contents: write
+
+jobs:
+  applica:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Applica la patch a portatile.py
+        run: |
+          git apply --verbose .github/portatile.patch
+          python3 -m py_compile portatile.py guida.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add portatile.py
+          git commit -m "Portatile 1.3.0: motore portatile.py con guida esterna e motore incluso"
+          git push
