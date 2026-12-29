@@ -17,9 +17,12 @@ Un solo programma, senza dipendenze, che:
     manda alla stampante;
   - si installa come attività giornaliera di Windows per aggiornarsi da solo;
   - copia tutto su un'altra unità, per avere più supporti;
-  - ha una finestra semplice (--gui) per chi preferisce i pulsanti ai comandi.
+  - ha una finestra semplice (--gui) per chi preferisce i pulsanti ai comandi
+    e una procedura guidata (--guida): riconosce i dispositivi collegati, chiede
+    dove salvare e prepara la copia completa con il motore già incluso.
 
 Uso:
+    python3 portatile.py --guida                      # procedura guidata passo per passo
     python3 portatile.py --login                      # credenziali Git del computer
     python3 portatile.py --prepara --unita D:         # clone + GitHub offline
     python3 portatile.py --apri --unita D:            # apre il sito dal disco
@@ -49,6 +52,7 @@ import getpass
 import hashlib
 import html
 import http.server
+import io
 import os
 import pathlib
 import re
@@ -62,7 +66,7 @@ import time
 import traceback
 import webbrowser
 
-VERSIONE = "1.2.1"
+VERSIONE = "1.3.0"
 
 QUI = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(QUI)
@@ -275,6 +279,12 @@ def verifica(unita):
     for nome in ("AVVIA-Windows.cmd", "avvia-mac.command", "avvia-linux.sh", NOME_LIBRETTO, "libretto-portatile.html"):
         if not os.path.isfile(os.path.join(radice, nome)):
             problemi.append("File mancante: %s" % nome)
+    motore = os.path.join(radice, "strumenti", "portatile.py")
+    if not (os.path.isfile(motore)
+            or os.path.isfile(os.path.join(radice, "strumenti", "portatile.exe"))):
+        problemi.append("Motore mancante: strumenti/portatile.py")
+    elif os.path.isfile(motore) and not os.path.isfile(os.path.join(radice, "strumenti", "guida.py")):
+        problemi.append("Modulo mancante: strumenti/guida.py")
     if problemi:
         print("")
         print("Verifica NON superata: %d problemi." % len(problemi))
@@ -318,9 +328,10 @@ def ripara(unita):
         os.makedirs(os.path.join(radice, CARTELLA_SPECCHIO), exist_ok=True)
         prepara_specchio(specchio)
 
-    print("Rigenero archivio, lanciatori e libretto...")
+    print("Rigenero archivio, lanciatori, motore e libretto...")
     crea_archivio(clone, radice)
     scrivi_lanciatori(radice)
+    copia_motore(radice)
     libretto(radice, silenzioso=True)
     esegui_specchio(radice, con_pacchetto=True, silenzioso=True)
     print("Riparazione finita. Esegui --verifica per confermare.")
@@ -617,7 +628,9 @@ def gui(unita=""):
 
             pulsanti = tk.Frame(self, padx=12)
             pulsanti.pack(fill="x")
+            carica = _carica_guida()
             voci = [
+                ("Procedura guidata", lambda: carica.wizard_gui(self.unita.get(), parent=self)),
                 ("Prepara", lambda: prepara(self.unita.get())),
                 ("Apri il sito", lambda: apri(self.unita.get())),
                 ("Aggiorna", lambda: sincronizza(self.unita.get(), silenzioso=True)),
@@ -681,20 +694,40 @@ def gui(unita=""):
     for figlio in finestra.winfo_children():
         if isinstance(figlio, tk.Frame):
             for nipote in figlio.winfo_children():
-                if isinstance(nipote, tk.Button) and nipote.cget("text") != "Scegli…":
+                if isinstance(nipote, tk.Button) and nipote.cget("text") not in (
+                        "Scegli…", "Procedura guidata"):
                     comando = nipote.cget("command")
                     nipote.configure(command=lambda c=comando: finestra.esegui(c))
     finestra.mainloop()
     return 0
 
 
+# ---------------------------------------------------------------- guida esterna
+def _carica_guida():
+    """Carica il modulo della procedura guidata (guida.py) e gli passa questo programma."""
+    import guida
+    guida.P = sys.modules[__name__]
+    return guida
+
+
 # ---------------------------------------------------------------- preparazione
 LANCIATORE_WIN = """@echo off
 rem Autore: Danilo D'Auria - licenza MIT. Apre il sito portatile dal disco.
 set DOVE=%~dp0
-where py >nul 2>nul && (py "%DOVE%%SITO%\\strumenti\\portatile.py" --apri & goto :eof)
-where python >nul 2>nul && (python "%DOVE%%SITO%\\strumenti\\portatile.py" --apri & goto :eof)
-where python3 >nul 2>nul && (python3 "%DOVE%%SITO%\\strumenti\\portatile.py" --apri & goto :eof)
+if exist "%DOVE%strumenti\\portatile.py" (
+  where py >nul 2>nul && (py "%DOVE%strumenti\\portatile.py" --apri --unita "%DOVE%" & goto :eof)
+  where python >nul 2>nul && (python "%DOVE%strumenti\\portatile.py" --apri --unita "%DOVE%" & goto :eof)
+  where python3 >nul 2>nul && (python3 "%DOVE%strumenti\\portatile.py" --apri --unita "%DOVE%" & goto :eof)
+)
+if exist "%DOVE%strumenti\\portatile.exe" (
+  "%DOVE%strumenti\\portatile.exe" --apri --unita "%DOVE%"
+  goto :eof
+)
+if exist "%DOVE%%SITO%\\strumenti\\portatile.py" (
+  where py >nul 2>nul && (py "%DOVE%%SITO%\\strumenti\\portatile.py" --apri --unita "%DOVE%" & goto :eof)
+  where python >nul 2>nul && (python "%DOVE%%SITO%\\strumenti\\portatile.py" --apri --unita "%DOVE%" & goto :eof)
+  where python3 >nul 2>nul && (python3 "%DOVE%%SITO%\\strumenti\\portatile.py" --apri --unita "%DOVE%" & goto :eof)
+)
 echo Python non risulta installato: apro la pagina iniziale direttamente dal disco.
 start "" "%DOVE%%SITO%\\index.html"
 """
@@ -702,8 +735,35 @@ start "" "%DOVE%%SITO%\\index.html"
 LANCIATORE_SH = """#!/bin/sh
 # Autore: Danilo D'Auria - licenza MIT. Apre il sito portatile dal disco.
 DOVE=$(cd "$(dirname "$0")" && pwd)
-exec python3 "$DOVE/%s/strumenti/portatile.py" --apri
+MOTORE="$DOVE/strumenti/portatile.py"
+[ -f "$MOTORE" ] || MOTORE="$DOVE/%s/strumenti/portatile.py"
+if command -v python3 >/dev/null 2>&1 && [ -f "$MOTORE" ]; then
+  exec python3 "$MOTORE" --apri --unita "$DOVE"
+fi
+if command -v xdg-open >/dev/null 2>&1; then
+  xdg-open "$DOVE/%s/index.html" >/dev/null 2>&1 && exit 0
+fi
+echo "Installa Python 3 (sudo apt install python3) e rilancia $0."
 """
+
+
+def copia_motore(radice):
+    """Mette il motore (questo programma) sul disco: la copia si apre anche su un altro PC."""
+    cartella = os.path.join(radice, "strumenti")
+    os.makedirs(cartella, exist_ok=True)
+    if getattr(sys, "frozen", False):
+        destinazione = os.path.join(cartella, os.path.basename(sys.executable))
+        sorgente = sys.executable
+        if os.path.abspath(sorgente) != os.path.abspath(destinazione):
+            shutil.copy2(sorgente, destinazione)
+        return destinazione
+    destinazione = os.path.join(cartella, "portatile.py")
+    if os.path.abspath(SCRIPT) != os.path.abspath(destinazione):
+        shutil.copy2(SCRIPT, destinazione)
+    guida_qui = os.path.join(QUI, "guida.py")
+    if os.path.isfile(guida_qui):
+        shutil.copy2(guida_qui, os.path.join(cartella, "guida.py"))
+    return destinazione
 
 
 def scrivi_lanciatori(radice):
@@ -714,7 +774,7 @@ def scrivi_lanciatori(radice):
     for nome in ("avvia-mac.command", "avvia-linux.sh"):
         percorso = os.path.join(radice, nome)
         with open(percorso, "w", encoding="utf-8", newline="\n") as file:
-            file.write(LANCIATORE_SH % NOME_SITO)
+            file.write(LANCIATORE_SH % (NOME_SITO, NOME_SITO))
         try:
             os.chmod(percorso, 0o755)
         except OSError:
@@ -759,12 +819,14 @@ def prepara(unita, con_specchio=True):
     ramo = git("rev-parse", "--abbrev-ref", "HEAD", cartella=clone, cattura=True)
     archivio = crea_archivio(clone, radice)
     lanciatori = scrivi_lanciatori(radice)
+    motore = copia_motore(radice)
 
     print("Sito portatile pronto in: %s" % radice)
     print("  Clone:      %s (ramo %s, commit %s)" % (clone, ramo, testa))
     print("  Archivio:   %s (%.1f MB, sha256 %s)"
           % (archivio, os.path.getsize(archivio) / 1048576.0, impronta(archivio)[:16] + "…"))
     print("  Lanciatori: %s" % ", ".join(os.path.basename(x) for x in lanciatori))
+    print("  Motore:     %s" % motore)
     if libretto(radice, silenzioso=True) == 0:
         print("  Libretto:   %s" % os.path.join(radice, NOME_LIBRETTO))
     if con_specchio:
@@ -1197,11 +1259,13 @@ def dati_libretto(radice, clone):
     for cartella, sottocartelle, file in os.walk(clone):
         sottocartelle[:] = [c for c in sottocartelle if c != ".git"]
         quanti += len(file)
+    programma = os.path.join(radice, "strumenti", "portatile.py")
+    if not os.path.isfile(programma):
+        programma = os.path.join(radice, NOME_SITO, "strumenti", "portatile.py")
     return {"data": time.strftime("%d/%m/%Y"), "unita": radice, "commit": testa,
             "file": quanti, "archivio": os.path.join(radice, NOME_ARCHIVI),
             "sito": os.path.join(radice, NOME_SITO),
-            # il libretto descrive il programma dove sta davvero: dentro il clone sul disco
-            "programma": os.path.join(radice, NOME_SITO, "strumenti", "portatile.py")}
+            "programma": programma}
 
 
 def blocchi_libretto(dati):
@@ -1231,6 +1295,9 @@ def blocchi_libretto(dati):
         ("voce", "AVVIA-Windows.cmd", "doppio clic su Windows: apre il sito dal disco."),
         ("voce", "avvia-mac.command", "doppio clic su macOS: apre il sito dal disco."),
         ("voce", "avvia-linux.sh", "su Linux: sh avvia-linux.sh."),
+        ("voce", "strumenti/portatile.py e strumenti/guida.py",
+         "il motore incluso con la procedura guidata: apre il sito e aggiorna la copia, "
+         "su Windows e Linux."),
         ("voce", NOME_LIBRETTO, "questo libretto, per la carta."),
 
         ("h2", "2. Aprire il sito"),
@@ -1293,7 +1360,7 @@ def blocchi_libretto(dati):
         ("par", "Quando il programma gira già dal disco preparato, riconosce da solo l'unità: "
                 "in quel caso --unita si può omettere."),
 
-        ("h2", "9. Il GitHub offline"),
+        ("h2", "10. Il GitHub offline"),
         ("par", "Nella cartella %s c'è una copia nuda del repository: tutti i rami, "
                 "tutte le etichette, tutta la storia. È un GitHub che vive sul disco e si può "
                 "clonare senza Internet, per lavorare o per rileggere le versioni passate."
@@ -1304,7 +1371,7 @@ def blocchi_libretto(dati):
                 "stessa cartella serve invece a portare la storia su un altro computer senza "
                 "copiare migliaia di file."),
 
-        ("h2", "10. Credenziali, senza scriverle da nessuna parte"),
+        ("h2", "11. Credenziali, senza scriverle da nessuna parte"),
         ("par", "Portatile non chiede mai la parola e non la salva in un file: usa lo stesso "
                 "gestore di credenziali di git (Windows Credential Manager, libsecret su Debian, "
                 "Keychain su macOS). Le credenziali servono solo per i repository privati."),
@@ -1312,13 +1379,16 @@ def blocchi_libretto(dati):
         ("par", "--login controlla se ci sono e, se mancano, le chiede una volta sola; --logout "
                 "le toglie dal gestore del computer. La parola non compare mai a schermo."),
 
-        ("h2", "11. La finestra grafica"),
-        ("codice", "python3 \"%s\" --gui" % dati["programma"]),
-        ("par", "Dieci pulsanti: prepara, apri, aggiorna, verifica, ripara, stato, cronologia, "
-                "libretto, GitHub offline, credenziali. Le stesse cose del terminale, per chi "
-                "preferisce non scrivere comandi."),
+        ("h2", "12. La finestra grafica e la procedura guidata"),
+        ("codice", "python3 \"%s\" --guida\npython3 \"%s\" --gui" % (dati["programma"], dati["programma"])),
+        ("par", "La procedura guidata accompagna in cinque passi: controlla Python, Git e la "
+                "rete; elenca i dispositivi connessi (esterni e interni) con lo spazio libero; "
+                "chiede conferma della copia completa; prepara clone, GitHub offline, archivi, "
+                "motore e lanciatori; verifica tutto e propone di aprire il sito. La finestra "
+                "grafica ha gli stessi comandi come pulsanti, con la procedura guidata per "
+                "prima."),
 
-        ("h2", "12. Cronologia e ritorno a una versione"),
+        ("h2", "13. Cronologia e ritorno a una versione"),
         ("codice", "python3 \"%s\" --cronologia --unita \"%s\"\n"
                    "python3 \"%s\" --ripristina v1.1.0 --unita \"%s\""
                    % (dati["programma"], dati["unita"], dati["programma"], dati["unita"])),
@@ -1544,6 +1614,8 @@ def main():
         elif argomento == "--quanti":
             quanti = int(argomenti[posizione + 1]) if argomenti[posizione + 1].isdigit() else 20
 
+    if "--guida" in argomenti:
+        return _carica_guida().wizard(unita, terminale="--terminale" in argomenti)
     if "--login" in argomenti:
         return login()
     if "--logout" in argomenti:
