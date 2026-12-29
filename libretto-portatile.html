@@ -20,12 +20,16 @@ a { color: #96330a; }
 </head>
 <body>
 <p class="occhiello">Danilo D'Auria · Tecnologia Gentile</p>
-<h1>Portatile 1.2.1</h1>
+<h1>Portatile 1.3.0</h1>
 <p class="lead">Un clone di Git del sito su un supporto esterno (Hdd, Ssd o pendrive): un
 «GitHub offline» che si apre senza Internet, si aggiorna da GitHub e si copia su altri dischi.</p>
 
 <h2>1. Preparare il disco</h2>
-<pre>portatile --prepara --unita D:</pre>
+<p>Il modo più semplice è la <b>procedura guidata</b>: controlla Python, Git e la rete, elenca i
+dispositivi connessi (esterni e interni) con lo spazio libero, chiede conferma della copia
+completa, copia tutto, verifica e apre il sito.</p>
+<pre>portatile --guida
+portatile --prepara --unita D:</pre>
 <p>La prima volta scarica il repository (circa 60 MB), poi crea: il clone del sito, lo specchio
 completo <code>backup-sito/sito.git</code>, un pacchetto <code>.bundle</code> con tutta la storia,
 l'archivio zip del giorno con la sua impronta SHA-256, i lanciatori e il libretto in PDF.</p>
@@ -64,10 +68,15 @@ portatile --ripristina v1.1.0 --unita D:</pre>
 dei pacchetti, la presenza di lanciatori e libretto. Il ripristino si ferma se ci sono modifiche
 locali, per non perdere niente: <code>--aggiorna --applica</code> riporta tutto a main.</p>
 
-<h2>7. La finestra grafica</h2>
-<pre>portatile --gui</pre>
-<p>Dieci pulsanti — prepara, apri, aggiorna, verifica, ripara, stato, cronologia, libretto,
-GitHub offline, credenziali — per chi preferisce non scrivere comandi.</p>
+<h2>7. La finestra grafica e la procedura guidata</h2>
+<pre>portatile --guida
+portatile --gui</pre>
+<p>La procedura guidata accompagna in cinque passi, con una maschera per ogni scelta; se manca
+la finestra grafica compare a schermo nel terminale. La finestra grafica ha gli stessi comandi
+come pulsanti — procedura guidata, prepara, apri, aggiorna, verifica, ripara, stato, cronologia,
+libretto, GitHub offline, credenziali — per chi preferisce non scrivere comandi.</p>
+<p>Ogni copia include il motore in <code>strumenti/portatile.py</code> e i lanciatori per Windows
+e Linux (Debian, Ubuntu e derivate): si apre anche su un altro computer, senza rete.</p>
 
 <h2>8. Se qualcosa non torna</h2>
 <p><b>«Unità non collegata o non scrivibile»</b>: controllare la lettera del disco e che non sia

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Portatile 1.2.1 — il tuo GitHub offline, su un supporto esterno</title>
+<title>Portatile 1.3.0 — il tuo GitHub offline, su un supporto esterno</title>
 <meta name="description" content="Portatile: clone di Git del tuo sito su Hdd, Ssd o pendrive. Un GitHub offline da consultare senza Internet, con le credenziali del computer, la verifica delle impronte e il libretto in PDF. Programma Python senza dipendenze, PWA installabile su Windows, macOS, Linux, Android e iOS.">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#14232e">
@@ -15,13 +15,14 @@
 <header class="hero">
   <div class="hero-in">
     <p class="occhiello">Danilo D'Auria · Tecnologia Gentile</p>
-    <h1>Portatile <span class="v">1.2.1</span></h1>
+    <h1>Portatile <span class="v">1.3.0</span></h1>
     <p class="sotto">Il tuo GitHub a casa: un clone completo su Hdd, Ssd o pendrive che si apre
       anche senza Internet, si aggiorna da GitHub e si porta in tasca.</p>
     <div class="downloads">
-      <a class="btn" href="https://github.com/danilodauria/portatile/releases/download/v1.2.1/portatile-v1.2.1-windows.exe" target="_blank" rel="noopener">Windows · .exe</a>
-      <a class="btn" href="https://github.com/danilodauria/portatile/releases/download/v1.2.1/portatile-v1.2.1-linux.deb" target="_blank" rel="noopener">Linux · .deb</a>
-      <a class="btn" href="https://github.com/danilodauria/portatile/releases/download/v1.2.1/portatile-v1.2.1-macos.dmg" target="_blank" rel="noopener">macOS · .dmg</a>
+      <a class="btn" href="https://github.com/danilodauria/portatile/releases/download/v1.3.0/portatile-v1.3.0-windows.exe" target="_blank" rel="noopener">Windows · .exe</a>
+      <a class="btn" href="https://github.com/danilodauria/portatile/releases/download/v1.3.0/portatile-v1.3.0-linux.deb" target="_blank" rel="noopener">Linux · .deb</a>
+      <a class="btn" href="https://github.com/danilodauria/portatile/releases/download/v1.3.0/portatile-v1.3.0-macos.dmg" target="_blank" rel="noopener">macOS · .dmg</a>
+      <a class="btn secondario" href="#guida">Procedura guidata</a>
       <a class="btn secondario" href="#pwa">Usa la PWA qui</a>
     </div>
     <p class="nota">Gratuito · codice MIT · contenuti CC BY-NC-SA 4.0 · nessun account, nessun tracciamento</p>
@@ -50,6 +51,34 @@
   </article>
 </section>
 
+<section class="blocco" id="guida">
+  <h2>La procedura guidata, passo per passo</h2>
+  <p class="intro">Il modo più semplice: apri Portatile come programma e premi «Procedura guidata»
+    nella finestra (oppure scrivi <code>portatile --guida</code>). Cinque passi in ordine, con una
+    maschera per ogni scelta.</p>
+  <ol class="passi">
+    <li><b>Controlli:</b> verifica Python, Git e la rete verso GitHub.</li>
+    <li><b>Dove salvare:</b> mostra l'elenco dei dispositivi collegati, esterni e interni, con lo
+      spazio libero; oppure scegli una cartella a mano.</li>
+    <li><b>Conferma:</b> riepilogo della copia completa, senza escludere nulla.</li>
+    <li><b>Copia:</b> clone con tutta la storia, GitHub offline (rami ed etichette), pacchetto
+      <code>.bundle</code>, archivio zip, motore incluso e lanciatori.</li>
+    <li><b>Verifica e apertura:</b> controlla le impronte e apre il sito dal disco.</li>
+  </ol>
+  <div class="pannello">
+    <div class="riga">
+      <a class="btn" href="https://github.com/danilodauria/portatile/releases/download/v1.3.0/portatile-v1.3.0-windows.exe" target="_blank" rel="noopener">Scarica per Windows</a>
+      <a class="btn" href="https://github.com/danilodauria/portatile/releases/download/v1.3.0/portatile-v1.3.0-linux.deb" target="_blank" rel="noopener">Scarica per Debian/Ubuntu</a>
+    </div>
+    <p class="stato">Poi premi «Procedura guidata» nella finestra del programma, oppure scrivi
+      <code>portatile --guida</code>.</p>
+    <p class="nota">Su ogni copia restano il motore <code>strumenti/portatile.py</code> e i
+      lanciatori <code>AVVIA-Windows.cmd</code> e <code>avvia-linux.sh</code>: la copia si apre
+      anche su un altro computer, con Windows o Linux (Debian, Ubuntu e derivate). Se manca
+      la finestra grafica, la stessa procedura compare a schermo nel terminale.</p>
+  </div>
+</section>
+
 <section class="blocco" id="pwa">
   <h2>La PWA, qui nel browser</h2>
   <p class="intro">Scegli una cartella (per esempio quella del pendrive), premi «Prepara» e la
@@ -68,8 +97,10 @@
     <div class="barra" aria-hidden="true"><span id="avanzamento"></span></div>
     <div class="registro" id="log" role="log" aria-live="polite"></div>
   </div>
-  <p class="nota">La PWA scrive i file; per il «GitHub offline» con la storia di Git serve il
-    programma: <code>portatile.py --prepara --unita D:</code>.</p>
+  <p class="nota">La PWA scrive i file e include il motore in <code>strumenti/</code>; per il
+    «GitHub offline» con tutta la storia di Git serve il programma:
+    <code>portatile.py --guida</code> (procedura guidata) oppure
+    <code>portatile.py --prepara --unita D:</code>.</p>
 </section>
 
 <section class="blocco">
@@ -79,7 +110,7 @@
       <h3>Come programma</h3>
       <ul class="elenco">
         <li><b>Windows 10 e 11</b>: scarica il .exe e avvialo. Non serve Python installato.</li>
-        <li><b>Debian, Ubuntu, Mint</b>: <code>sudo apt install ./portatile-v1.2.1-linux.deb</code>,
+        <li><b>Debian, Ubuntu, Mint</b>: <code>sudo apt install ./portatile-v1.3.0-linux.deb</code>,
           poi <code>portatile --gui</code>.</li>
         <li><b>macOS</b>: apri il .dmg, trascina Portatile in Applicazioni, poi
           <code>portatile --gui</code>.</li>
@@ -102,6 +133,7 @@
 <section class="blocco">
   <h2>I comandi, in fila</h2>
   <div class="terminale" tabindex="0" role="region" aria-label="Comandi principali">
+<span class="p">$</span> portatile --guida                         <span class="c"># procedura guidata</span>
 <span class="p">$</span> portatile --login                          <span class="c"># credenziali del computer</span>
 <span class="p">$</span> portatile --prepara --unita D:             <span class="c"># clone + GitHub offline</span>
 <span class="p">$</span> portatile --apri --unita D:                <span class="c"># apre il sito dal disco</span>
@@ -109,7 +141,7 @@
 <span class="p">$</span> portatile --verifica --unita D:            <span class="c"># impronte e integrità</span>
 <span class="p">$</span> portatile --cronologia --unita D:          <span class="c"># commit ed etichette</span>
 <span class="p">$</span> portatile --github-offline --unita D:      <span class="c"># clona dal disco</span>
-<span class="p">$</span> portatile --gui                            <span class="c"># dieci pulsanti</span>
+<span class="p">$</span> portatile --gui                            <span class="c"># finestra con i pulsanti</span>
   </div>
   <p class="nota">Con <code>--libretto</code> il programma scrive il libretto di istruzioni in PDF,
     impaginato da sé; <code>--stampa</code> lo manda alla stampante.</p>
@@ -131,7 +163,7 @@
 </main>
 
 <footer>
-  <p>Portatile 1.2.1 · Danilo D'Auria · <a href="https://danilodauria.github.io/" target="_blank" rel="noopener">danilodauria.github.io</a></p>
+  <p>Portatile 1.3.0 · Danilo D'Auria · <a href="https://danilodauria.github.io/" target="_blank" rel="noopener">danilodauria.github.io</a></p>
 </footer>
 
 <script src="fflate.min.js"></script>
